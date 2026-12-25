@@ -42,7 +42,11 @@
  #sec td{cursor:pointer}#sec tr.on td{background:#1b2740}
  h2{font-size:15px;margin:22px 0 10px}
  .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:20px}
+ .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.panel h2{margin:0 0 4px}
+ .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.item b{flex:1}
  @media(max-width:600px){main{padding:18px 12px}th,td{padding:9px 7px}.wide{display:none}}
+ .grid[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -52,7 +56,7 @@
   <span class="dim" id="status"></span>
  </div>
 
- <div class="row" id="nav"><button data-t="screen" class="on">Screener</button><button data-t="report">Report</button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on">Screener</button><button data-t="report">Report</button><button data-t="volume">Volume</button><button data-t="breakouts">Breakouts</button><button data-t="momentum">Momentum</button></div>
 
  <section id="screen">
  <div class="row tabs">
@@ -73,6 +77,9 @@
   <h2 id="bullTitle"></h2><div class="chips" id="bull"></div>
   <h2 id="bearTitle"></h2><div class="chips" id="bear"></div>
  </section>
+ <section id="volume" class="grid" hidden></section>
+ <section id="breakouts" class="grid" hidden></section>
+ <section id="momentum" class="grid" hidden></section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -206,9 +213,57 @@ function report(){
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
-  $('screen').hidden = b.dataset.t !== 'screen';
-  $('report').hidden = b.dataset.t !== 'report';
+  ['screen', 'report', 'volume', 'breakouts', 'momentum'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
+
+
+const num = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? NaN : Number(v); };
+const is = (r, c, v) => at(r, c) === v;
+const signed = x => (x > 0 ? '+' : '') + x;
+
+// Each panel: title, hint, which stocks, how to rank them, what to show
+const PANELS = {
+  volume: [
+    ['Relative volume', 'First 30 min vs usual, 1.5x or more', r => num(r,'RVOL_SLOT_30M') >= 1.5, r => -num(r,'RVOL_SLOT_30M'), r => num(r,'RVOL_SLOT_30M') + 'x'],
+    ['Quiet, then active', 'Volume had dried up, now 1.5x or more', r => num(r,'VDU_FLAG') === 1 && num(r,'RVOL_SLOT_30M') >= 1.5, r => -num(r,'RVOL_SLOT_30M'), r => num(r,'RVOL_SLOT_30M') + 'x'],
+    ['Volume dry-up', 'Last 5 sessions well below normal', r => num(r,'VDU_FLAG') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + Math.round(num(r,'AVG_TURNOVER_CR')) + ' Cr'],
+    ['Most traded', '20-day average turnover', r => num(r,'AVG_TURNOVER_CR') > 0, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + Math.round(num(r,'AVG_TURNOVER_CR')) + ' Cr'],
+  ],
+  breakouts: [
+    ['Above opening range', 'Above the 9:15–9:45 high and the previous day high', r => is(r,'ORB','ABOVE') && is(r,'DRB','ABOVE'), r => -num(r,'CONFLUENCE'), r => 'score ' + signed(num(r,'CONFLUENCE'))],
+    ['Below opening range', 'Below the 9:15–9:45 low and the previous day low', r => is(r,'ORB','BELOW') && is(r,'DRB','BELOW'), r => num(r,'CONFLUENCE'), r => 'score ' + signed(num(r,'CONFLUENCE'))],
+    ['Near 52-week high', 'Within 3%', r => num(r,'PCT_FROM_52W_HIGH') >= -3, r => -num(r,'PCT_FROM_52W_HIGH'), r => signed(num(r,'PCT_FROM_52W_HIGH')) + '%'],
+    ['Near 52-week low', 'Within 3%', r => num(r,'PCT_FROM_52W_LOW') <= 3, r => num(r,'PCT_FROM_52W_LOW'), r => signed(num(r,'PCT_FROM_52W_LOW')) + '%'],
+    ['Big gaps', 'Opened 2% or more away from the last close', r => Math.abs(num(r,'GAP_PCT')) >= 2, r => -Math.abs(num(r,'GAP_PCT')), r => signed(num(r,'GAP_PCT')) + '%'],
+  ],
+  momentum: [
+    ['Fresh bullish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BULL'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
+    ['Fresh bearish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BEAR'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
+    ['Fresh 75-min cross', 'EMA 9/22, last 3 bars', r => at(r,'EMA9_22_CROSS_75M')?.startsWith('FRESH'), r => num(r,'BARS_SINCE_CROSS_75M'), r => at(r,'EMA9_22_CROSS_75M') === 'FRESH_BULL' ? 'bullish' : 'bearish'],
+    ['Highest RSI', '70 and above', r => num(r,'RSI14') >= 70, r => -num(r,'RSI14'), r => num(r,'RSI14')],
+    ['Lowest RSI', '30 and below', r => num(r,'RSI14') <= 30, r => num(r,'RSI14'), r => num(r,'RSI14')],
+    ['Cardwell reversals', 'Positive or negative reversal', r => ['POSITIVE','NEGATIVE'].includes(at(r,'CARDWELL_REVERSAL')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'CARDWELL_REVERSAL').toLowerCase()],
+  ],
+};
+
+function panels(){
+  for (const [tab, list] of Object.entries(PANELS)) {
+    $(tab).textContent = '';
+    list.forEach(([title, hint, keep, rank, show]) => {
+      const found = rows.filter(keep).sort((a, b) => rank(a) - rank(b));
+      const box = el('div', 'panel');
+      box.append(el('h2', '', `${title} (${found.length})`), el('div', 'dim', hint));
+      found.slice(0, 10).forEach(r => {
+        const line = el('div', 'item'), v = at(r,'VIEW');
+        line.append(el('b', '', at(r,'STOCK')), el('span', '', show(r)),
+          el('span', 'pill ' + tone('VIEW', v), v));
+        box.appendChild(line);
+      });
+      if (!found.length) box.appendChild(el('div', 'item dim', 'None in this run. Intraday lists fill on trading days.'));
+      $(tab).appendChild(box);
+    });
+  }
+}
 
 async function load(){
   try {
@@ -221,6 +276,7 @@ async function load(){
     $('status').textContent = '';
     draw();
     report();
+    panels();
   } catch (e) {
     $('status').textContent = 'Could not load. Retrying…';
   }
