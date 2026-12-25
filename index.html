@@ -34,44 +34,52 @@
  .pill.up{background:#0f2e24;color:var(--up)}.pill.down{background:#351a1d;color:var(--down)}
  #empty{padding:48px;text-align:center}
  #logbox{margin-top:16px}pre{max-height:220px;overflow:auto;background:var(--card);border-radius:8px;padding:12px;font-size:12px}
+ #nav{margin-top:18px}#nav button.on{border-color:var(--accent);background:#1b2740;font-weight:600}
+ .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.card b{display:block;font-size:24px}
+ .bar{display:flex;height:8px;width:100%;min-width:90px;border-radius:99px;overflow:hidden;background:#2a3240}
+ .bar i{display:block}.bar .g{background:var(--up)}.bar .r{background:var(--down);margin-left:auto}
+ #sec td{cursor:pointer}#sec tr.on td{background:#1b2740}
+ h2{font-size:15px;margin:22px 0 10px}
+ .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+ @media(max-width:600px){main{padding:18px 12px}th,td{padding:9px 7px}.wide{display:none}}
 </style>
 </head>
 <body>
 <main>
  <div class="row">
-  <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div></div>
+  <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div><div class="dim">Auto update every 15 min · Mon–Fri, 9:50 AM to 3:50 PM IST</div></div>
   <span class="dim" id="status"></span>
-  <button id="run">Run screener</button>
  </div>
 
- <details id="opts">
-  <summary>Options</summary>
-  <div class="row" style="margin-top:10px">
-   <label><input type="checkbox" id="daily"> Daily only</label>
-   <label><input type="checkbox" id="refresh"> Refresh symbol list</label>
-   <label>Limit <input type="number" id="limit" min="0" value="0"></label>
-   <label>Min turnover (Cr) <input type="number" id="turn" min="0" value="0"></label>
-  </div>
- </details>
+ <div class="row" id="nav"><button data-t="screen" class="on">Screener</button><button data-t="report">Report</button></div>
 
+ <section id="screen">
  <div class="row tabs">
   <span class="row" id="tabs"></span>
   <span class="grow"></span>
   <input type="search" id="search" placeholder="Search stock">
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
-  <a class="btn" href="/download">CSV</a>
+  <a class="btn" id="csv" href="#">CSV</a>
  </div>
 
  <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
 
- <details id="logbox" hidden><summary>Run log</summary><pre id="log"></pre></details>
+ </section>
+ <section id="report" hidden>
+  <div class="cards" id="cards"></div>
+  <h2>Sector strength <span class="dim">· tap a sector to see its stocks</span></h2>
+  <div class="wrap"><table id="sec"></table></div>
+  <h2 id="bullTitle"></h2><div class="chips" id="bull"></div>
+  <h2 id="bearTitle"></h2><div class="chips" id="bear"></div>
+ </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const FOCUS = [['STOCK','Stock'],['CMP','Price'],['VIEW','View'],['CONFLUENCE','Score'],
   ['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Daily trend'],
   ['RSI14','RSI'],['PCT_DIFF_200DMA','vs 200DMA %'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
-let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer;
+let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
 
 const at = (r, name) => r[cols.indexOf(name)];
 const nice = s => s.replace(/_/g, ' ').replace(/\|/g, ', ');
@@ -109,7 +117,7 @@ function draw(){
 
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
-  $('empty').textContent = rows.length ? 'No matching stocks.' : 'No results yet. Click Run screener.';
+  $('empty').textContent = rows.length ? 'No matching stocks.' : 'No results yet.';
   if (!out.length) return;
   const head = t.insertRow();
   shown.forEach(([c, label]) => {
@@ -129,40 +137,108 @@ function draw(){
   });
 }
 
+// Read-only key: the database only lets it read the results table.
+const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.1&select=*';
+const KEY = 'sb_publishable_FO_7b3Mrqhgi1IebVbS8Ow_HZSEmqjq';
+
+
+// Industry as listed in NSE's Nifty 500 file
+const SECTORS = {"Financial Services": "360ONE ABCAPITAL ANANDRATHI ANGELONE AUBANK AXISBANK BAJAJFINSV BAJFINANCE BANDHANBNK BANKBARODA BANKINDIA BSE CAMS CANBK CDSL CHOLAFIN CUB FEDERALBNK HDFCAMC HDFCBANK HDFCLIFE ICICIBANK ICICIGI ICICILIFE IDFCFIRSTB INDIANB INDUSINDBK IRFC JIOFIN KARURVYSYA KFINTECH KOTAKBANK LICHSGFIN LICI LTF MAHABANK MANAPPURAM MCX MFSL MOTILALOFS MUTHOOTFIN NAM-INDIA PAYTM PFC PNB PNBHOUSING POLICYBZR RBLBANK RECLTD SBICARD SBILIFE SBIN SHRIRAMFIN UJJIVANSFB UNIONBANK YESBANK", "Capital Goods": "ABB APARINDS APLAPOLLO ASHOKLEY ASTRAL BDL BEL BHEL CGPOWER COCHINSHIP CUMMINSIND DATAPATTNS ENRIN GVT&D HAL INOXWIND KAYNES KEI MAZDOCK POLYCAB POWERINDIA PREMIERENE SIEMENS SUPREMEIND SUZLON SYRMA WAAREEENER", "Healthcare": "ACUTAAS ALKEM APOLLOHOSP AUROPHARMA BIOCON CIPLA DIVISLAB DRREDDY FORTIS GLENMARK LAURUSLABS LUPIN MANKIND MAXHEALTH SUNPHARMA TORNTPHARM ZYDUSLIFE", "Automobile": "ATHERENERG BAJAJ-AUTO BHARATFORG BOSCHLTD EICHERMOT FORCEMOT HEROMOTOCO HYUNDAI M&M MARUTI MOTHERSON SONACOMS TIINDIA TMPV TVSMOTOR UNOMINDA", "FMCG": "BRITANNIA COLPAL DABUR GODFRYPHLP GODREJCP HINDUNILVR ITC MARICO NESTLEIND PATANJALI RADICO TATACONSUM UNITDSPR VBL", "IT": "COFORGE HCLTECH INFY KPITTECH LTM MPHASIS OFSS PERSISTENT SAGILITY TATAELXSI TCS TECHM WIPRO", "Consumer Services": "DMART ETERNAL INDHOTEL JUBLFOOD NAUKRI NYKAA SWIGGY TRENT VMM", "Consumer Durables": "AMBER ASIANPAINT BLUESTARCO CROMPTON DIXON HAVELLS KALYANKJIL PGEL TITAN VOLTAS", "Metals & Mining": "ADANIENT HINDALCO HINDZINC JINDALSTEL JSWSTEEL NATIONALUM NMDC SAIL TATASTEEL VEDL", "Oil, Gas & Fuels": "BPCL COALINDIA GAIL HINDPETRO IOC OIL ONGC PETRONET RELIANCE", "Power": "ADANIENSOL ADANIGREEN ADANIPOWER JSWENERGY NHPC NTPC POWERGRID TATAPOWER", "Realty": "DLF GODREJPROP LODHA OBEROIRLTY PHOENIXLTD PRESTIGE", "Services": "ADANIPORTS CONCOR DELHIVERY GMRAIRPORT INDIGO", "Chemicals": "COROMANDEL NAVINFLUOR PIDILITIND PIIND SOLARINDS SRF UPL", "Construction Materials": "AMBUJACEM GRASIM SHREECEM ULTRACEMCO", "Construction": "LT NBCC RVNL", "Telecom": "BHARTIARTL IDEA INDUSTOWER", "Textiles": "PAGEIND"};
+const sectorOf = {};
+for (const [name, list] of Object.entries(SECTORS)) list.split(' ').forEach(s => sectorOf[s] = name);
+let picked = '';
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+function report(){
+  if (!rows.length) return;
+  const stocks = rows.map(r => ({s: at(r,'STOCK'), v: at(r,'VIEW'), n: Number(at(r,'CONFLUENCE')), sec: sectorOf[at(r,'STOCK')] || 'Other'}));
+  const groups = {};
+  stocks.forEach(x => (groups[x.sec] = groups[x.sec] || []).push(x));
+  const list = Object.entries(groups).map(([name, g]) => {
+    const up = g.filter(x => x.v === 'BULLISH').length, down = g.filter(x => x.v === 'BEARISH').length;
+    return {name, n: g.length, up, down, avg: g.reduce((a, x) => a + x.n, 0) / g.length};
+  }).sort((a, b) => b.avg - a.avg);
+  if (picked && !groups[picked]) picked = '';
+
+  const up = stocks.filter(x => x.v === 'BULLISH').length, down = stocks.filter(x => x.v === 'BEARISH').length;
+  // sectors with fewer than 3 stocks are too small to rank as strongest or weakest
+  const big = list.filter(x => x.n >= 3);
+  $('cards').textContent = '';
+  [['Bullish', `${up} (${Math.round(up / stocks.length * 100)}%)`, 'up'], ['Bearish', `${down} (${Math.round(down / stocks.length * 100)}%)`, 'down'],
+   ['Strongest sector', big[0] ? big[0].name : '–', 'up'], ['Weakest sector', big.length ? big[big.length - 1].name : '–', 'down']].forEach(([label, value, cls]) => {
+    const c = el('div', 'card'), b = el('b', cls, value);
+    if (label.includes('sector')) b.style.fontSize = '17px';
+    c.append(el('span', 'dim', label), b); $('cards').appendChild(c);
+  });
+
+  const t = $('sec'); t.textContent = '';
+  const head = t.insertRow();
+  ['Sector', 'Bullish', 'Bearish', 'Avg score', 'Bullish vs bearish'].forEach((h, i) => head.appendChild(el('th', i === 4 ? 'wide' : '', h)));
+  list.forEach(x => {
+    const tr = t.insertRow();
+    tr.className = picked === x.name ? 'on' : '';
+    tr.onclick = () => { picked = picked === x.name ? '' : x.name; report(); };
+    const name = tr.insertCell();
+    name.append(x.name + ' ', el('span', 'dim', x.n));
+    tr.insertCell().appendChild(el('span', x.up ? 'up' : 'na', x.up));
+    tr.insertCell().appendChild(el('span', x.down ? 'down' : 'na', x.down));
+    tr.insertCell().appendChild(el('span', Math.round(x.avg * 10) > 0 ? 'up' : Math.round(x.avg * 10) < 0 ? 'down' : '', (Math.round(x.avg * 10) / 10 || 0).toFixed(1)));
+    const cell = tr.insertCell(), bar = el('div', 'bar'), g = el('i', 'g'), r = el('i', 'r');
+    cell.className = 'wide';
+    g.style.width = x.up / x.n * 100 + '%'; r.style.width = x.down / x.n * 100 + '%';
+    bar.append(g, r); cell.appendChild(bar);
+  });
+
+  const pool = picked ? groups[picked] : stocks;
+  [['bull', 'BULLISH', -1, 'up'], ['bear', 'BEARISH', 1, 'down']].forEach(([id, view, order, cls]) => {
+    let found = pool.filter(x => x.v === view).sort((a, b) => order * (a.n - b.n));
+    if (!picked) found = found.slice(0, 15);
+    $(id + 'Title').textContent = `${picked ? picked + ' · ' : 'Top '}${view.toLowerCase()} stocks`;
+    $(id).textContent = found.length ? '' : 'None right now';
+    found.forEach(x => {
+      const c = el('span', 'chip', x.s + ' ');
+      c.appendChild(el('span', cls, (x.n > 0 ? '+' : '') + x.n));
+      $(id).appendChild(c);
+    });
+  });
+}
+
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
+  $('screen').hidden = b.dataset.t !== 'screen';
+  $('report').hidden = b.dataset.t !== 'report';
+});
+
 async function load(){
-  const d = await (await fetch('/api/results')).json();
-  cols = d.columns; rows = d.rows;
-  const m = d.file && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
-  $('info').textContent = m ? `${rows.length} stocks · ${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} · ${m[6] === 'FULL' ? 'Intraday + daily' : 'Daily only'}` : '';
-  draw();
+  try {
+    const res = await fetch(DB, {headers: {apikey: KEY}, cache: 'no-store'});
+    if (!res.ok) throw new Error(res.status);
+    const d = (await res.json())[0];
+    cols = d ? d.columns : []; rows = d ? d.rows : [];
+    const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
+    $('info').textContent = m ? `${rows.length} stocks · ${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} IST · ${m[6] === 'FULL' ? 'Intraday + daily' : 'Daily only'}` : '';
+    $('status').textContent = '';
+    draw();
+    report();
+  } catch (e) {
+    $('status').textContent = 'Could not load. Retrying…';
+  }
 }
 
-async function poll(){
-  const s = await (await fetch('/api/status')).json();
-  const failed = !s.running && s.code !== null && s.code !== 0;
-  const step = [...s.log.matchAll(/\[(\d)\/5\]/g)].pop();
-  const block = [...s.log.matchAll(/block (\d+\/\d+)/g)].pop();
-  $('status').textContent = s.running ? `Step ${step ? step[1] : 1} of 5${block ? ' · batch ' + block[1] : ''}` : failed ? 'Run failed. See the log below.' : '';
-  $('log').textContent = s.log;
-  $('logbox').hidden = !s.log;
-  if (failed) $('logbox').open = true;
-  $('run').disabled = s.running;
-  $('run').textContent = s.running ? 'Running…' : 'Run screener';
-  clearTimeout(timer);
-  if (s.running) timer = setTimeout(poll, 1000);
-  else if (s.code === 0) load();
-}
-
-$('run').onclick = async () => {
-  $('run').disabled = true;
-  await fetch('/api/run', {method: 'POST', headers: {'X-Screener': '1'}, body: JSON.stringify({
-    daily_only: $('daily').checked, refresh_universe: $('refresh').checked,
-    limit: $('limit').value, min_turnover: $('turn').value})});
-  poll();
+$('csv').onclick = e => {
+  e.preventDefault();
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const text = [cols, ...rows].map(r => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'}));
+  a.download = 'screener.csv';
+  a.click();
 };
 $('search').oninput = draw;
 $('all').onchange = draw;
-load(); poll();
+load(); setInterval(load, 60000);
+document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
 </body>
 </html>
