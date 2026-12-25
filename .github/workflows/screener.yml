@@ -1,0 +1,29 @@
+name: screener
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: screener
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: baselines-${{ github.run_id }}
+          restore-keys: baselines-
+      - run: pip install -r requirements.txt
+      - run: python fno_screener.py
+      - run: python publish.py
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F&amp;O Screener</title>
+<style>
+ :root{--bg:#0e1116;--card:#151a21;--line:#232a34;--text:#e6e9ee;--dim:#8a94a3;--up:#34d399;--down:#f87171;--accent:#3b82f6}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--text);font:14px -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ main{max-width:1360px;margin:0 auto;padding:28px 20px}
+ .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ .grow{flex:1}
+ h1{font-size:20px;font-weight:600;margin:0}
+ .dim{color:var(--dim);font-size:13px}
+ button,input[type=search],input[type=number]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+ button{cursor:pointer}button:disabled{opacity:.6;cursor:default}
+ .btn{color:var(--text);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+ #run{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+ details summary{cursor:pointer;color:var(--dim);list-style:none}
+ #opts{margin-top:12px}input[type=number]{width:90px}
+ .tabs{margin:24px 0 12px}
+ .tabs button.on{border-color:var(--accent);background:#1b2740}
+ .tabs b{margin-left:6px}
+ .wrap{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+ table{width:100%;border-collapse:collapse;white-space:nowrap}
+ th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
+ th{position:sticky;top:0;background:var(--card);color:var(--dim);font-weight:500;font-size:12px;cursor:pointer}
+ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
+ th:first-child{z-index:2}
+ tr:hover td{background:#1c232d}
+ .up{color:var(--up)}.down{color:var(--down)}.na{color:var(--dim)}
+ .pill{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#222a35;color:var(--dim)}
+ .pill.up{background:#0f2e24;color:var(--up)}.pill.down{background:#351a1d;color:var(--down)}
+ #empty{padding:48px;text-align:center}
+ #logbox{margin-top:16px}pre{max-height:220px;overflow:auto;background:var(--card);border-radius:8px;padding:12px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+ <div class="row">
+  <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div><div class="dim">Auto update every 15 min · Mon–Fri, 9:50 AM to 3:50 PM IST</div></div>
+  <span class="dim" id="status"></span>
+ </div>
+
+ <div class="row tabs">
+  <span class="row" id="tabs"></span>
+  <span class="grow"></span>
+  <input type="search" id="search" placeholder="Search stock">
+  <label class="dim"><input type="checkbox" id="all"> All columns</label>
+  <a class="btn" id="csv" href="#">CSV</a>
+ </div>
+
+ <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const FOCUS = [['STOCK','Stock'],['CMP','Price'],['VIEW','View'],['CONFLUENCE','Score'],
+  ['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Daily trend'],
+  ['RSI14','RSI'],['PCT_DIFF_200DMA','vs 200DMA %'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
+let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
+
+const at = (r, name) => r[cols.indexOf(name)];
+const nice = s => s.replace(/_/g, ' ').replace(/\|/g, ', ');
+
+function tone(name, v){
+  if (v === '' || v === 'NA') return 'na';
+  if (/BULL|ABOVE|POSITIVE/.test(v)) return 'up';
+  if (/BEAR|BELOW|NEGATIVE/.test(v)) return 'down';
+  if (/PCT_|GAP|SLOPE|CONFLUENCE$/.test(name)) return v > 0 ? 'up' : v < 0 ? 'down' : '';
+  return '';
+}
+
+function draw(){
+  $('tabs').textContent = '';
+  [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral']].forEach(([key, label]) => {
+    const b = document.createElement('button'), n = document.createElement('b');
+    n.textContent = rows.filter(r => !key || at(r,'VIEW') === key).length;
+    b.append(label, n);
+    b.className = view === key ? 'on' : '';
+    b.onclick = () => { view = key; draw(); };
+    $('tabs').appendChild(b);
+  });
+
+  const q = $('search').value.trim().toUpperCase();
+  const out = rows.filter(r => at(r,'STOCK').includes(q) && (!view || at(r,'VIEW') === view));
+  if (sortCol) out.sort((a, b) => {
+    const x = at(a,sortCol), y = at(b,sortCol);
+    if (x === '' || y === '') return (x === '') - (y === '');
+    return dir * (isNaN(x) || isNaN(y) ? x.localeCompare(y) : x - y);
+  });
+
+  // columns with no data (intraday ones in daily-only mode) stay hidden
+  const shown = ($('all').checked ? cols.map(c => [c, nice(c)]) : FOCUS)
+    .filter(([c]) => cols.includes(c) && rows.some(r => !['', 'NA'].includes(at(r,c))));
+
+  const t = $('t'); t.textContent = '';
+  $('empty').hidden = out.length > 0;
+  $('empty').textContent = rows.length ? 'No matching stocks.' : 'No results yet.';
+  if (!out.length) return;
+  const head = t.insertRow();
+  shown.forEach(([c, label]) => {
+    const th = document.createElement('th');
+    th.textContent = label + (c === sortCol ? (dir > 0 ? ' ↑' : ' ↓') : '');
+    th.onclick = () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); };
+    head.appendChild(th);
+  });
+  out.forEach(r => {
+    const tr = t.insertRow();
+    shown.forEach(([c]) => {
+      const td = tr.insertCell(), v = at(r,c), span = document.createElement('span');
+      span.textContent = v === '' || v === 'NA' ? '–' : (c === 'QUALITY_NOTE' && v === 'OK' ? '–' : nice(v));
+      span.className = (c === 'VIEW' ? 'pill ' : '') + tone(c, v);
+      td.appendChild(span);
+    });
+  });
+}
+
+// Read-only key: the database only lets it read the results table.
+const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.1&select=*';
+const KEY = 'sb_publishable_FO_7b3Mrqhgi1IebVbS8Ow_HZSEmqjq';
+
+async function load(){
+  try {
+    const res = await fetch(DB, {headers: {apikey: KEY}, cache: 'no-store'});
+    if (!res.ok) throw new Error(res.status);
+    const d = (await res.json())[0];
+    cols = d ? d.columns : []; rows = d ? d.rows : [];
+    const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
+    $('info').textContent = m ? `${rows.length} stocks · ${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} IST · ${m[6] === 'FULL' ? 'Intraday + daily' : 'Daily only'}` : '';
+    $('status').textContent = '';
+    draw();
+  } catch (e) {
+    $('status').textContent = 'Could not load. Retrying…';
+  }
+}
+
+$('csv').onclick = e => {
+  e.preventDefault();
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const text = [cols, ...rows].map(r => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'}));
+  a.download = 'screener.csv';
+  a.click();
+};
+$('search').oninput = draw;
+$('all').onchange = draw;
+load(); setInterval(load, 60000);
+document.addEventListener('visibilitychange', () => document.hidden || load());
+</script>
+</body>
+</html>

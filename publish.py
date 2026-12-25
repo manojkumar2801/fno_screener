@@ -1,0 +1,35 @@
+"""Uploads the newest screener CSV to Supabase."""
+import csv
+import glob
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timezone
+
+URL = "https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?on_conflict=id"
+KEY = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+if not KEY:
+    sys.exit("SUPABASE_SECRET_KEY is not set")
+
+files = glob.glob("output/screener_*.csv")
+if not files:
+    sys.exit("No screener output found")
+path = max(files, key=os.path.getmtime)
+with open(path, encoding="utf-8", newline="") as fh:
+    data = list(csv.reader(fh))
+
+# Don't overwrite good results with a throttled, half-empty run
+if os.path.exists("fno_symbols.csv"):
+    with open("fno_symbols.csv", encoding="utf-8-sig") as fh:
+        expected = sum(1 for line in fh if line.strip()) - 1
+    if len(data) - 1 < 0.7 * expected:
+        sys.exit(f"Only {len(data) - 1} of {expected} stocks; not publishing")
+
+body = {"id": 1, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
+        "updated_at": datetime.now(timezone.utc).isoformat()}
+req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST", headers={
+    "apikey": KEY, "Content-Type": "application/json",
+    "Prefer": "resolution=merge-duplicates,return=minimal"})
+with urllib.request.urlopen(req, timeout=60) as resp:
+    print(f"Published {len(data) - 1} rows (HTTP {resp.status})")
