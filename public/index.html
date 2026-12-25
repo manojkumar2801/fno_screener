@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>F&amp;O Screener</title>
 <style>
  :root{--bg:#0e1116;--card:#151a21;--line:#232a34;--text:#e6e9ee;--dim:#8a94a3;--up:#34d399;--down:#f87171;--accent:#3b82f6}
@@ -47,6 +50,35 @@
  .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.item b{flex:1}
  @media(max-width:600px){main{padding:18px 12px}th,td{padding:9px 7px}.wide{display:none}}
  .grid[hidden]{display:none}
+ #nav button{display:flex;align-items:center;gap:8px}
+ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ button,input,select,.btn{touch-action:manipulation}
+ #sort{display:none;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+ #list{display:none}
+ @media(max-width:700px){
+  body{-webkit-text-size-adjust:100%}
+  main{padding:calc(14px + env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom))}
+  #nav{position:fixed;z-index:10;left:0;right:0;bottom:0;margin:0;gap:0;flex-wrap:nowrap;background:#12171e;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  #nav button{flex:1;min-width:0;flex-direction:column;gap:3px;border:0;background:none;color:var(--dim);padding:6px 0;font-size:11px}
+  #nav button.on{background:none;color:var(--accent)}
+  #nav svg{width:22px;height:22px}
+  .tabs{margin:16px 0 12px;gap:8px}.tabs .grow{display:none}
+  #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+  #tabs button{display:flex;flex-direction:column-reverse;align-items:center;padding:8px 2px;font-size:12px;min-width:0}
+  #tabs b{margin:0;font-size:18px}
+  #search{flex:1 1 100%;font-size:16px;min-height:44px}
+  #sort{display:block;flex:1;font-size:16px;min-height:44px}
+  .tabs label{white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:44px}
+  .tabs .btn{min-height:44px;display:flex;align-items:center}
+  #screen.cardview .wrap{display:none}
+  #screen.cardview #list{display:grid;gap:8px}
+  .stock{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .top{display:flex;align-items:center;gap:8px}.top b{font-size:16px}.top .price{margin-left:auto;font-size:16px}
+  .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .meta small{display:block;color:var(--dim);font-size:11px}.meta span{font-size:13px}
+  .note{margin-top:8px;font-size:12px;color:var(--dim)}
+  #empty{padding:24px}
+ }
 </style>
 </head>
 <body>
@@ -56,17 +88,19 @@
   <span class="dim" id="status"></span>
  </div>
 
- <div class="row" id="nav"><button data-t="screen" class="on">Screener</button><button data-t="report">Report</button><button data-t="volume">Volume</button><button data-t="breakouts">Breakouts</button><button data-t="momentum">Momentum</button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button></div>
 
  <section id="screen">
  <div class="row tabs">
   <span class="row" id="tabs"></span>
   <span class="grow"></span>
   <input type="search" id="search" placeholder="Search stock">
+  <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option></select>
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
   <a class="btn" id="csv" href="#">CSV</a>
  </div>
 
+ <div id="list"></div>
  <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
 
  </section>
@@ -119,8 +153,14 @@ function draw(){
   });
 
   // columns with no data (intraday ones in daily-only mode) stay hidden
-  const shown = ($('all').checked ? cols.map(c => [c, nice(c)]) : FOCUS)
+  const shown = ($('all').checked ? cols.filter(c => c !== 'S_NO').map(c => [c, nice(c)]) : FOCUS)
     .filter(([c]) => cols.includes(c) && rows.some(r => !['', 'NA'].includes(at(r,c))));
+
+  const pick = $('sort').value;
+  if (pick === 'low') out.sort((a, b) => at(a,'CONFLUENCE') - at(b,'CONFLUENCE'));
+  if (pick === 'name') out.sort((a, b) => at(a,'STOCK').localeCompare(at(b,'STOCK')));
+  if (pick === 'rsi') out.sort((a, b) => Number(at(b,'RSI14') || 0) - Number(at(a,'RSI14') || 0));
+  cards(out);
 
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
@@ -213,6 +253,7 @@ function report(){
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
+  scrollTo(0, 0);
   ['screen', 'report', 'volume', 'breakouts', 'momentum'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
 
@@ -265,6 +306,29 @@ function panels(){
   }
 }
 
+function cards(out){
+  $('screen').classList.toggle('cardview', !$('all').checked);
+  const box = $('list'); box.textContent = '';
+  if (!matchMedia('(max-width:700px)').matches || $('all').checked) return;
+  const node = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const val = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? '' : v; };
+  out.forEach(r => {
+    const card = node('div', 'stock'), top = node('div', 'top'), meta = node('div', 'meta'), view = val(r,'VIEW'), score = val(r,'CONFLUENCE');
+    top.append(node('b', '', val(r,'STOCK')), node('span', 'pill ' + tone('VIEW', view), view), node('span', 'price', '₹' + val(r,'CMP')));
+    // show the first four of these that have data (intraday ones are empty outside market hours)
+    [['CONFLUENCE','Score'],['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Trend'],['RSI14','RSI'],['PCT_DIFF_200DMA','200DMA %']]
+      .filter(([c]) => val(r,c) !== '').slice(0, 4).forEach(([c, label]) => {
+        const cell = node('div', '');
+        cell.append(node('small', '', label), node('span', tone(c, val(r,c)), nice(val(r,c))));
+        meta.appendChild(cell);
+      });
+    card.append(top, meta);
+    const note = val(r,'QUALITY_NOTE');
+    if (note && note !== 'OK') card.appendChild(node('div', 'note', nice(note).toLowerCase()));
+    box.appendChild(card);
+  });
+}
+
 async function load(){
   try {
     const res = await fetch(DB, {headers: {apikey: KEY}, cache: 'no-store'});
@@ -293,6 +357,8 @@ $('csv').onclick = e => {
 };
 $('search').oninput = draw;
 $('all').onchange = draw;
+$('sort').onchange = () => { sortCol = null; draw(); };
+matchMedia('(max-width:700px)').addEventListener('change', draw);
 load(); setInterval(load, 60000);
 document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
