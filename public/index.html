@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>F&amp;O Screener</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <style>
  :root{--bg:#0e1116;--card:#151a21;--line:#232a34;--text:#e6e9ee;--dim:#8a94a3;--up:#34d399;--down:#f87171;--accent:#3b82f6}
  *{box-sizing:border-box}
@@ -59,7 +62,7 @@
  #list{display:none}
  @media(max-width:700px){
   body{-webkit-text-size-adjust:100%}
-  main{padding:calc(14px + env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom))}
+  main{padding:calc(28px + env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom))}
   #nav{position:fixed;z-index:10;left:0;right:0;bottom:0;margin:0;gap:0;flex-wrap:nowrap;background:#12171e;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   #nav button{flex:1;min-width:0;flex-direction:column;gap:3px;border:0;background:none;color:var(--dim);padding:6px 0;font-size:11px}
   #nav button.on{background:none;color:var(--accent)}
@@ -74,15 +77,16 @@
   .star{font-size:22px;min-width:32px;min-height:32px}
   .tabs .btn{min-height:44px;display:flex;align-items:center}
   #screen.cardview .wrap{display:none}
-  #screen.cardview #list{display:grid;gap:8px}
+  #screen.cardview #list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .stock{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-  .top{display:flex;align-items:center;gap:8px}.top b{font-size:16px}.top .price{margin-left:auto;font-size:16px}
-  .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.top b{font-size:16px}.top .price{margin-left:auto;font-size:16px}
+  .meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
   .meta small{display:block;color:var(--dim);font-size:11px}.meta span{font-size:13px}
   .note{margin-top:8px;font-size:12px;color:var(--dim)}
   #empty{padding:24px}
  }
- .row.top0{align-items:flex-start}
+ .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+ header .dim{line-height:1.6}#status:empty{display:none}
  .star{border:0;background:none;padding:2px 6px 2px 0;font-size:18px;line-height:1;color:var(--dim)}.star.on{color:#fbbf24}
  dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,calc(100vw - 24px))}
  dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -101,17 +105,31 @@
  .months span{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}.months span+span{align-items:flex-start;border:0}
  .months i{display:block;width:70%;border-radius:3px}
  .note-line{margin:6px 0 0}
+ #market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;max-width:560px}
+ #market button{text-align:left;padding:8px 10px;display:grid;gap:2px}#market b{font-size:15px}#market small{color:var(--dim);font-size:11px}
+ #market[hidden],#mnote[hidden],#stale[hidden]{display:none}
+ #mnote{font-size:11px;margin-top:4px}
+ #stale{margin-top:10px;padding:10px 12px;border-radius:10px;background:#3a2a0d;border:1px solid #8a6410;color:#fcd34d;font-size:13px}
+ [data-stock]{cursor:pointer}
+ .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--dim)}.kv span:nth-child(even){text-align:right}
+ #stockDlg h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
+ #daily>.note-top{grid-column:1/-1;margin:0}
+ @media(max-width:700px){#nav{overflow-x:auto}#nav button{flex:1 0 50px}#nav button span{font-size:10px}}
 </style>
 </head>
 <body>
 <main>
- <div class="row">
-  <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div><div class="dim">Auto update every 15 min · Mon–Fri, 9:31 AM to 3:31 PM IST</div></div>
-  <span class="dim" id="status"></span>
-  <button id="account">Sign in</button>
- </div>
+ <header>
+  <div class="head"><h1>F&amp;O Screener</h1><button id="account">Sign in</button></div>
+  <div class="dim" id="info"></div>
+  <div class="dim">Updates every 15 min · Mon–Fri · 9:31 AM – 3:31 PM</div>
+  <div class="dim" id="status"></div>
+  <div id="stale" role="alert" hidden></div>
+  <div id="market" hidden></div>
+  <div class="dim" id="mnote" hidden>Delayed about 15 min · not for entry · not investment advice</div>
+ </header>
 
- <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 17v4M5 7h4v10H5zM17 5v3M17 16v3M15 8h4v8h-4z"/></svg><span>Daily</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
 
  <section id="screen">
  <div class="row tabs">
@@ -137,9 +155,11 @@
  <section id="volume" class="grid" hidden></section>
  <section id="breakouts" class="grid" hidden></section>
  <section id="momentum" class="grid" hidden></section>
+ <section id="daily" class="grid" hidden></section>
  <section id="journal" hidden></section>
 </main>
 <dialog id="dlg"></dialog>
+<dialog id="stockDlg"></dialog>
 <script>
 const $ = id => document.getElementById(id);
 const FOCUS = [['STOCK','Stock'],['CMP','Price'],['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],
@@ -227,7 +247,7 @@ function draw(){
       const td = tr.insertCell(), v = at(r,c), span = document.createElement('span');
       span.textContent = v === '' || v === 'NA' ? '–' : (c === 'QUALITY_NOTE' && v === 'OK' ? '–' : nice(v));
       span.className = (c === 'VIEW' ? 'pill ' : '') + tone(c, v);
-      if (c === 'STOCK') td.appendChild(starButton(v));
+      if (c === 'STOCK') { td.appendChild(starButton(v)); span.dataset.stock = v; }
       td.appendChild(span);
     });
   });
@@ -243,6 +263,7 @@ const SECTORS = {"Financial Services": "360ONE ABCAPITAL ANANDRATHI ANGELONE AUB
 const sectorOf = {};
 for (const [name, list] of Object.entries(SECTORS)) list.split(' ').forEach(s => sectorOf[s] = name);
 let picked = '';
+let forming = false, updatedAt = null, holidayDates = new Set();
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -294,6 +315,7 @@ function report(){
     $(id).textContent = found.length ? '' : 'None right now';
     found.forEach(x => {
       const c = el('span', 'chip', x.s + ' ');
+      c.dataset.stock = x.s;
       c.appendChild(el('span', cls, (x.n > 0 ? '+' : '') + x.n));
       $(id).appendChild(c);
     });
@@ -303,7 +325,7 @@ function report(){
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
   scrollTo(0, 0);
-  ['screen', 'report', 'volume', 'breakouts', 'momentum', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
+  ['screen', 'report', 'volume', 'breakouts', 'momentum', 'daily', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
 
 
@@ -340,6 +362,22 @@ const PANELS = {
   ],
 };
 
+PANELS.daily = [
+    ['Bullish candles', 'Engulfing or hammer', r => ['BULL_ENGULFING','HAMMER'].includes(at(r,'PATTERN')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'PATTERN').replace(/_/g, ' ').toLowerCase()],
+    ['Bearish candles', 'Engulfing or shooting star', r => ['BEAR_ENGULFING','SHOOTING_STAR'].includes(at(r,'PATTERN')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'PATTERN').replace(/_/g, ' ').toLowerCase()],
+    ['Doji', 'Open and close nearly equal', r => is(r,'PATTERN','DOJI'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['20-day breakout', 'Close above the last 20 days’ high', r => is(r,'BRK20','ABOVE'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['20-day breakdown', 'Close below the last 20 days’ low', r => is(r,'BRK20','BELOW'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Inside day', 'Whole range inside yesterday’s', r => num(r,'INSIDE_DAY') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['NR7', 'Narrowest range in 7 days', r => num(r,'NR7') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Pullback in uptrend', 'Above 200 DMA, back near 20 or 50 DMA', r => ['DMA20','DMA50'].includes(at(r,'PULLBACK')), r => -num(r,'AVG_TURNOVER_CR'), r => 'near ' + at(r,'PULLBACK').replace('DMA','') + ' DMA'],
+    ['Up streaks', '3 or more higher closes in a row', r => num(r,'STREAK') >= 3, r => -num(r,'STREAK'), r => num(r,'STREAK') + ' days'],
+    ['Down streaks', '3 or more lower closes in a row', r => num(r,'STREAK') <= -3, r => num(r,'STREAK'), r => -num(r,'STREAK') + ' days'],
+    ['Bollinger squeeze', 'Unusually quiet for six months', r => num(r,'SQUEEZE') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Fresh MACD bullish', 'Crossed in the last 3 days', r => is(r,'MACD_CROSS','FRESH_BULL'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Fresh MACD bearish', 'Crossed in the last 3 days', r => is(r,'MACD_CROSS','FRESH_BEAR'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+];
+
 function panels(){
   for (const [tab, list] of Object.entries(PANELS)) {
     $(tab).textContent = '';
@@ -349,25 +387,32 @@ function panels(){
       box.append(el('h2', '', `${title} (${found.length})`), el('div', 'dim', hint));
       found.slice(0, 10).forEach(r => {
         const line = el('div', 'item'), v = at(r,'VIEW');
+        line.dataset.stock = at(r,'STOCK');
         line.append(el('b', '', at(r,'STOCK')), el('span', '', show(r)),
           el('span', 'pill ' + tone('VIEW', v), v));
         box.appendChild(line);
       });
-      if (!found.length) box.appendChild(el('div', 'item dim', 'None in this run. Intraday lists fill on trading days.'));
+      if (!found.length) box.appendChild(el('div', 'item dim', tab === 'daily' ? 'None right now.' : 'None in this run. Intraday lists fill on trading days.'));
       $(tab).appendChild(box);
     });
   }
+  const note = !cols.includes('PATTERN') ? 'These lists fill after the next screener run.'
+    : forming ? 'Today’s candle is still forming, so these can change until the 3:31 PM run.'
+    : 'Based on completed daily candles. Check each one on a chart.';
+  $('daily').prepend(el('p', 'dim note-top', note));
 }
 
 function cards(out){
-  $('screen').classList.toggle('cardview', !$('all').checked);
+  // with nothing to list, keep the table box visible: it holds the message
+  $('screen').classList.toggle('cardview', !$('all').checked && out.length > 0);
   const box = $('list'); box.textContent = '';
   if (!matchMedia('(max-width:700px)').matches || $('all').checked) return;
   if (!out.length) return;
   const node = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const val = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? '' : v; };
   out.forEach(r => {
-    const card = node('div', 'stock'), top = node('div', 'top'), meta = node('div', 'meta'), view = val(r,'VIEW'), score = val(r,'CONFLUENCE');
+    const card = node('div', 'stock'); card.dataset.stock = val(r,'STOCK');
+    const top = node('div', 'top'), meta = node('div', 'meta'), view = val(r,'VIEW'), score = val(r,'CONFLUENCE');
     top.append(starButton(val(r,'STOCK')), node('b', '', val(r,'STOCK')), node('span', 'pill ' + tone('VIEW', view), view), node('span', 'price', '₹' + val(r,'CMP')));
     // show the first four of these that have data (intraday ones are empty outside market hours)
     [['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['CONFLUENCE','Score'],['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Trend'],['RSI14','RSI'],['PCT_DIFF_200DMA','200DMA %']]
@@ -390,8 +435,13 @@ async function load(){
     const d = (await res.json())[0];
     cols = d ? d.columns : []; rows = d ? d.rows : [];
     const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
-    $('info').textContent = m ? `${rows.length} stocks · ${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} IST · ${m[6] === 'FULL' ? 'Intraday + daily' : 'Daily only'}` : '';
+    $('info').textContent = m ? `${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} IST · ${rows.length} stocks · ${m[6] === 'FULL' ? 'Intraday' : 'Daily only'}` : '';
     $('status').textContent = '';
+    updatedAt = d && d.updated_at ? new Date(d.updated_at) : null;
+    const now = indiaNow();
+    forming = !!m && m[6] === 'FULL' && `${m[1]}-${m[2]}-${m[3]}` === now.date && Number(m[4]) * 60 + Number(m[5]) < 15 * 60 + 31;
+    market(d && d.market);
+    stale();
     draw();
     report();
     panels();
@@ -399,6 +449,107 @@ async function load(){
     $('status').textContent = 'Could not load. Retrying…';
   }
 }
+
+function indiaNow(at = new Date()){
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata', weekday:'short', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'})
+    .formatToParts(at).map(x => [x.type, x.value]));
+  return {date: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute), weekend: /Sat|Sun/.test(p.weekday)};
+}
+
+// Warn on a trading day when the latest run is older than it should be
+function stale(){
+  const now = indiaNow();
+  let old = false;
+  if (updatedAt && !now.weekend && !holidayDates.has(now.date)) {
+    const last = indiaNow(updatedAt);
+    if (now.mins >= 9 * 60 + 50 && now.mins <= 15 * 60 + 45) old = Date.now() - updatedAt > 35 * 60000;
+    else if (now.mins > 15 * 60 + 50) old = last.date !== now.date || last.mins < 15 * 60;
+  }
+  $('stale').hidden = !old;
+  if (old) $('stale').textContent = 'Old data: last update ' + new Intl.DateTimeFormat('en-IN', {timeZone:'Asia/Kolkata', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}).format(updatedAt) + '. Check live prices before acting.';
+}
+
+const signed2 = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+function market(list){
+  const box = $('market'); box.textContent = '';
+  box.hidden = $('mnote').hidden = !(list && list.length);
+  (list || []).forEach(x => {
+    const b = el('button'); b.type = 'button';
+    const chg = x.chg === null ? '' : signed2(x.chg);
+    b.append(el('small', '', x.name), el('b', '', x.price === null ? '–' : x.price.toLocaleString('en-IN')), el('span', x.chg > 0 ? 'up' : x.chg < 0 ? 'down' : '', chg));
+    b.onclick = () => indexDetails(x);
+    box.appendChild(b);
+  });
+}
+
+function sheet(title, ...content){
+  const d = $('stockDlg'); d.textContent = '';
+  const head = el('div', 'row'), h = el('h2', 'grow', title), close = el('button', '', '✕');
+  h.style.margin = '0'; close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = () => d.close();
+  head.append(h, close);
+  d.append(head, ...content);
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+function pairs(d, title, list){
+  const have = list.filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== 'NA');
+  if (!have.length) return;
+  const grid = el('div', 'kv');
+  have.forEach(([label, v, cls]) => grid.append(el('span', '', label), el('span', cls || '', String(v))));
+  d.push(el('h3', '', title), grid);
+}
+function chartLink(symbol){
+  const a = el('a', 'btn', 'Open chart in TradingView');
+  a.href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(symbol);
+  a.target = '_blank'; a.rel = 'noopener';
+  a.style.cssText = 'display:block;text-align:center;margin-top:14px';
+  return a;
+}
+const note = () => { const p = el('p', 'dim', 'Data delayed about 15 min. Not investment advice.'); p.style.fontSize = '11px'; return p; };
+
+function indexDetails(x){
+  const out = [el('p', '', `${x.price === null ? '–' : x.price.toLocaleString('en-IN')}  ${x.chg === null ? '' : signed2(x.chg)}`)];
+  pairs(out, 'Levels', [['Previous day high', x.pdh], ['Previous day low', x.pdl], ['Opening range high', x.orb_high], ['Opening range low', x.orb_low],
+    ['CPR top', x.cpr_top], ['Pivot', x.pivot], ['CPR bottom', x.cpr_bot]]);
+  pairs(out, 'Daily trend', [['EMA 9 vs 21', x.trend === 'UP' ? 'Up' : x.trend === 'DOWN' ? 'Down' : '', x.trend === 'UP' ? 'up' : 'down'], ['RSI 14', x.rsi]]);
+  const symbol = {'Nifty 50': 'NSE:NIFTY', 'Bank Nifty': 'NSE:BANKNIFTY', 'India VIX': 'NSE:INDIAVIX'}[x.name];
+  sheet(x.name, ...out, chartLink(symbol), note());
+}
+
+const CHECKS = {VWAP:'Price vs VWAP', EMA9_15M:'Price vs 15-min EMA 9', X75M:'75-min EMA 9/22', XD:'Daily EMA 9/28', ORB:'Opening range',
+  DRB:'Previous day range', DMA200:'Price vs 200 DMA', DMA50:'Price vs 50 DMA', DMA20:'Price vs 20 DMA', RSI:'RSI range'};
+function stockDetails(name){
+  const r = rows.find(x => at(x,'STOCK') === name);
+  if (!r) return;
+  const v = c => { const x = at(r,c); return x === undefined || x === '' || x === 'NA' ? '' : x; };
+  const words = c => v(c) === '' ? '' : nice(v(c)).toLowerCase();
+  const pct = c => v(c) === '' ? '' : signed2(v(c));
+  const side = c => Number(v(c)) > 0 ? 'up' : Number(v(c)) < 0 ? 'down' : '';
+  const out = [];
+  const top = el('div', 'row');
+  top.append(el('span', 'pill ' + tone('VIEW', v('VIEW')), v('VIEW')), el('b', '', '₹' + v('CMP')), el('span', side('DAY_CHG_PCT'), pct('DAY_CHG_PCT')));
+  top.style.marginTop = '10px';
+  out.push(top, el('div', 'dim', [sectorOf[name], v('QUALITY_NOTE') && v('QUALITY_NOTE') !== 'OK' ? words('QUALITY_NOTE') : ''].filter(Boolean).join(' · ')));
+  const checks = v('CONFLUENCE_DETAIL').split(' ').filter(Boolean).map(t => {
+    const sign = t.slice(-1);
+    return [CHECKS[t.slice(0, -1)] || t, sign === '+' ? 'Bullish' : sign === '-' ? 'Bearish' : 'Neutral', sign === '+' ? 'up' : sign === '-' ? 'down' : ''];
+  });
+  pairs(out, `Why this score: ${v('CONFLUENCE')} from ${v('CHECKS_ALIGNED')} checks`, checks);
+  pairs(out, 'Levels', [['VWAP', v('VWAP')], ['Opening range', v('ORB_HIGH') && `${v('ORB_LOW')} – ${v('ORB_HIGH')}`], ['Previous day', v('PDH') && `${v('PDL')} – ${v('PDH')}`],
+    ['CPR', v('CPR_TOP') && `${v('CPR_BOT')} – ${v('CPR_TOP')}`], ['Pivot', v('PIVOT')], ['20 DMA', v('DMA20')], ['50 DMA', v('DMA50')], ['200 DMA', v('DMA200')], ['52-week', v('WK52_HIGH') && `${v('WK52_LOW')} – ${v('WK52_HIGH')}`]]);
+  pairs(out, 'Momentum and volume', [['vs Nifty today', pct('VS_NIFTY_PCT'), side('VS_NIFTY_PCT')], ['RSI 14', v('RSI14')], ['Volume, first 30 min', v('RVOL_SLOT_30M') && v('RVOL_SLOT_30M') + 'x'],
+    ['Daily range (ATR)', v('ATR_PCT') && v('ATR_PCT') + '%'], ['Avg turnover', v('AVG_TURNOVER_CR') && '₹' + Math.round(v('AVG_TURNOVER_CR')) + ' Cr'], ['Gap', pct('GAP_PCT'), side('GAP_PCT')]]);
+  const streak = Number(v('STREAK') || 0);
+  pairs(out, 'Daily candle' + (forming ? ' (forming)' : ''), [['Pattern', words('PATTERN')], ['20-day range', words('BRK20')], ['Inside day', v('INSIDE_DAY') === '1' ? 'Yes' : ''],
+    ['NR7', v('NR7') === '1' ? 'Yes' : ''], ['Squeeze', v('SQUEEZE') === '1' ? 'Yes' : ''], ['MACD', words('MACD_CROSS')], ['Streak', Math.abs(streak) > 1 ? `${Math.abs(streak)} days ${streak > 0 ? 'up' : 'down'}` : '']]);
+  sheet(name, ...out, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
+}
+document.querySelector('main').addEventListener('click', e => {
+  const hit = e.target.closest('[data-stock]');
+  if (hit && !e.target.closest('.star')) stockDetails(hit.dataset.stock);
+});
+fetch(DB.replace(/screener_results.*/, 'nse_holidays?select=day'), {headers: {apikey: KEY}})
+  .then(r => r.ok ? r.json() : []).then(list => { holidayDates = new Set(list.map(h => h.day)); stale(); }).catch(() => {});
 
 $('csv').onclick = e => {
   e.preventDefault();

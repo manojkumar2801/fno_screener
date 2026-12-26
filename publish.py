@@ -26,7 +26,12 @@ if os.path.exists("fno_symbols.csv"):
     if len(data) - 1 < 0.7 * expected:
         sys.exit(f"Only {len(data) - 1} of {expected} stocks; not publishing")
 
-body = {"id": 1, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
+market = None
+if os.path.exists("output/market.json"):
+    with open("output/market.json", encoding="utf-8") as fh:
+        market = json.load(fh)
+
+body = {"id": 1, "market": market, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
         "updated_at": datetime.now(timezone.utc).isoformat()}
 req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST", headers={
     "apikey": KEY, "Content-Type": "application/json",

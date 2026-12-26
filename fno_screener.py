@@ -28,6 +28,7 @@ position size remain your decision.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -46,6 +47,7 @@ except ImportError:
 
 import indicators as ind
 import scoring
+import signals
 import universe as uni
 
 IST = "Asia/Kolkata"
@@ -70,6 +72,8 @@ COLUMNS = [
     "ATR_PCT", "AVG_TURNOVER_CR", "GAP_PCT",
     "CONFLUENCE", "CHECKS_ALIGNED", "VIEW", "QUALITY_NOTE",
     "CONFLUENCE_DETAIL",
+    "PATTERN", "INSIDE_DAY", "NR7", "BRK20", "PULLBACK", "STREAK", "SQUEEZE",
+    "MACD_CROSS", "PIVOT", "CPR_TOP", "CPR_BOT",
 ]
 
 
@@ -319,6 +323,8 @@ def build_row(sym: str, daily: pd.DataFrame, d15: pd.DataFrame,
         "GAP_PCT": gap,
     })
 
+    r.update(signals.daily_signals(daily, cmp_, r["_DAY"]))
+
     net, avail, detail = scoring.confluence(r)
     r["CONFLUENCE"] = net
     r["CHECKS_ALIGNED"] = avail
@@ -421,12 +427,24 @@ examples
     else:
         print("\n[4/5] Intraday fetch skipped")
 
-    # ---- Index (for relative strength) ----------------------------------
-    nifty = "^NSEI"
-    n_daily = _batch_download([nifty], period="1mo", interval="1d").get(nifty)
-    n_15 = (_batch_download([nifty], period="5d", interval="15m").get(nifty)
-            if intraday_ok else None)
-    nifty_day, _, nifty_chg = day_change(n_daily, n_15)
+    # ---- Indices (relative strength and the index strip) ----------------
+    indices = [("^NSEI", "Nifty 50", True), ("^NSEBANK", "Bank Nifty", True),
+               ("^INDIAVIX", "India VIX", False)]
+    codes = [c for c, _, _ in indices]
+    i_daily = _batch_download(codes, period="6mo", interval="1d")
+    i_15 = _batch_download(codes, period="5d", interval="15m") if intraday_ok else {}
+    market, nifty_day, nifty_chg = [], None, np.nan
+    for code, name, levels in indices:
+        day, price, chg = day_change(i_daily.get(code), i_15.get(code))
+        if day is None:
+            continue
+        if code == "^NSEI":
+            nifty_day, nifty_chg = day, chg
+        try:
+            market.append(signals.index_summary(
+                name, i_daily[code], i_15.get(code), day, price, chg, levels))
+        except Exception as e:
+            print(f"      {name} skipped ({type(e).__name__})")
 
     # ---- Build ----------------------------------------------------------
     print("\n[5/5] Computing metrics")
@@ -473,6 +491,8 @@ examples
 
     if not args.shortlist_only:
         df.to_csv(main_path, index=False)
+    with open(os.path.join(args.out_dir, "market.json"), "w", encoding="utf-8") as fh:
+        json.dump(market, fh)
 
     short = df[df["CONFLUENCE"].abs() >= args.min_confluence].copy()
     short.to_csv(short_path, index=False)
