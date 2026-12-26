@@ -114,6 +114,15 @@
  .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--dim)}.kv span:nth-child(even){text-align:right}
  #stockDlg h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
  #daily>.note-top{grid-column:1/-1;margin:0}
+ #daily>button.note-top{justify-self:start}
+ #filterLine{margin:0 0 10px}#filterLine button{padding:3px 10px;margin-left:8px}#filterLine[hidden]{display:none}
+ #filterBtn.on{border-color:var(--accent);background:#1b2740}
+ @media(max-width:700px){#filterBtn{min-height:44px}}
+ .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .form .checks label{display:flex;align-items:center;gap:8px;color:var(--text)}.form .checks input{width:auto}
+ .rates{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;font-size:13px;align-items:center}
+ .rates span:not(.name){text-align:right}.rates small{display:block;color:var(--dim);font-size:11px}
  @media(max-width:700px){#nav{overflow-x:auto}#nav button{flex:1 0 50px}#nav button span{font-size:10px}}
  .picker{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
  .picker button{font-size:13px;padding:8px 10px}.picker b{margin-left:2px;color:var(--dim)}
@@ -124,7 +133,7 @@
 <body>
 <main>
  <header>
-  <div class="head"><h1>F&amp;O Screener</h1><button id="account">Sign in</button></div>
+  <div class="head"><h1>F&amp;O Screener</h1><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
   <div class="dim" id="info"></div>
   <div class="dim">Updates every 15 min · Mon–Fri · 9:31 AM – 3:31 PM</div>
   <div class="dim" id="status"></div>
@@ -140,11 +149,13 @@
   <span class="row" id="tabs"></span>
   <span class="grow"></span>
   <input type="search" id="search" placeholder="Search stock">
+  <button id="filterBtn" type="button">Filter</button>
   <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option><option value="gain">Top gainers</option><option value="fall">Top losers</option><option value="nifty">Strongest vs Nifty</option></select>
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
   <a class="btn" id="csv" href="#">CSV</a>
  </div>
 
+ <div id="filterLine" class="dim" hidden></div>
  <div id="list"></div>
  <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
 
@@ -164,6 +175,7 @@
 </main>
 <dialog id="dlg"></dialog>
 <dialog id="stockDlg"></dialog>
+<script src="tools.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const FOCUS = [['STOCK','Stock'],['CMP','Price'],['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],
@@ -198,9 +210,10 @@ function tone(name, v){
 
 function draw(){
   $('tabs').textContent = '';
+  const base = rows.filter(passes);
   [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral'],['WATCH','★ Mine']].forEach(([key, label]) => {
     const b = document.createElement('button'), n = document.createElement('b');
-    n.textContent = rows.filter(r => inView(r, key)).length;
+    n.textContent = base.filter(r => inView(r, key)).length;
     b.append(label, n);
     b.className = view === key ? 'on' : '';
     b.onclick = () => { view = key; draw(); };
@@ -208,7 +221,8 @@ function draw(){
   });
 
   const q = $('search').value.trim().toUpperCase();
-  const out = rows.filter(r => at(r,'STOCK').includes(q) && inView(r, view));
+  const out = base.filter(r => at(r,'STOCK').includes(q) && inView(r, view));
+  filterLine(base.length);
   if (sortCol) out.sort((a, b) => {
     const x = at(a,sortCol), y = at(b,sortCol);
     if (x === '' || y === '') return (x === '') - (y === '');
@@ -236,7 +250,7 @@ function draw(){
 
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
-  $('empty').textContent = view === 'WATCH' && !watch.size ? 'Tap ☆ on a stock to add it here.' : rows.length ? 'No matching stocks.' : 'No results yet.';
+  $('empty').textContent = view === 'WATCH' && !watch.size ? 'Tap ☆ on a stock to add it here.' : filterCount() ? 'No stocks match your filter.' : rows.length ? 'No matching stocks.' : 'No results yet.';
   if (!out.length) return;
   const head = t.insertRow();
   shown.forEach(([c, label]) => {
@@ -267,6 +281,7 @@ const SECTORS = {"Financial Services": "360ONE ABCAPITAL ANANDRATHI ANGELONE AUB
 const sectorOf = {};
 for (const [name, list] of Object.entries(SECTORS)) list.split(' ').forEach(s => sectorOf[s] = name);
 let picked = '';
+let past = null;   // how earlier daily signals turned out
 let forming = false, updatedAt = null, holidayDates = new Set();
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -429,7 +444,9 @@ function panels(){
   const note = !cols.includes('PATTERN') ? 'These lists fill after the next screener run.'
     : forming ? 'Today’s candle is still forming, so these can change until the 3:31 PM run.'
     : 'Based on completed daily candles. Check each one on a chart.';
-  $('daily').prepend(el('p', 'dim note-top', note));
+  const rate = el('button', 'note-top', 'Past success of these signals');
+  rate.type = 'button'; rate.onclick = successRates;
+  $('daily').prepend(rate, el('p', 'dim note-top', note));
 }
 
 function cards(out){
@@ -471,6 +488,7 @@ async function load(){
     const now = indiaNow();
     forming = !!m && m[6] === 'FULL' && `${m[1]}-${m[2]}-${m[3]}` === now.date && Number(m[4]) * 60 + Number(m[5]) < 15 * 60 + 31;
     market(d && d.market);
+    past = d && d.stats;
     stale();
     draw();
     report();
@@ -572,7 +590,10 @@ function stockDetails(name){
   const streak = Number(v('STREAK') || 0);
   pairs(out, 'Daily candle' + (forming ? ' (forming)' : ''), [['Pattern', words('PATTERN')], ['20-day range', words('BRK20')], ['Inside day', v('INSIDE_DAY') === '1' ? 'Yes' : ''],
     ['NR7', v('NR7') === '1' ? 'Yes' : ''], ['Squeeze', v('SQUEEZE') === '1' ? 'Yes' : ''], ['MACD', words('MACD_CROSS')], ['Streak', Math.abs(streak) > 1 ? `${Math.abs(streak)} days ${streak > 0 ? 'up' : 'down'}` : '']]);
-  sheet(name, ...out, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
+  const size = el('button', 'main', 'Position size for this stock');
+  size.type = 'button'; size.onclick = () => calculator(name);
+  size.style.cssText = 'display:block;width:100%;margin-top:14px';
+  sheet(name, ...out, size, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
 }
 document.querySelector('main').addEventListener('click', e => {
   const hit = e.target.closest('[data-stock]');
@@ -591,6 +612,8 @@ $('csv').onclick = e => {
   a.click();
 };
 $('search').oninput = draw;
+$('calc').onclick = () => calculator();
+$('filterBtn').onclick = filterDialog;
 $('all').onchange = draw;
 $('sort').onchange = () => { sortCol = null; draw(); };
 phone.addEventListener('change', () => { draw(); panels(); });
