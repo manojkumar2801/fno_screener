@@ -4,7 +4,8 @@
   if (!window.supabase) { document.getElementById('account').hidden = true; return; }
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  let user = null, me = null, members = [], entries = [], holidays = {};
+  let user = null, me = null, members = [], entries = [], holidays = {}, limits = {};
+  const REASONS = ['Breakout', 'Pullback', 'Reversal', 'Screener signal', 'News', 'Tip', 'FOMO', 'Revenge trade', 'No plan'];
   let who = '', mode = 'month', cursor = null, loadedFor = '';
 
   const store = {
@@ -123,6 +124,8 @@
         if (!who) who = user.id;
         const days = check(await sb.from('nse_holidays').select('day,name'));
         holidays = Object.fromEntries(days.map(d => [d.day, d.name]));
+        const mineOnly = check(await sb.from('journal_limits').select('daily,weekly').eq('user_id', user.id));
+        limits = mineOnly[0] || {};
         await loadEntries();
       }
       render();
@@ -160,9 +163,10 @@
     }
     bar.append(button('Month', mode === 'month' ? 'on' : '', () => { mode = 'month'; render(); }),
       button('Year', mode === 'year' ? 'on' : '', () => { mode = 'year'; render(); }), h('span', 'grow'));
-    if (mine) bar.appendChild(button('+ Add entry', 'main', () => entryDialog(india().date)));
+    if (mine) bar.append(button('Loss limits', '', limitsDialog), button('+ Add entry', 'main', () => entryDialog(india().date)));
     box.appendChild(bar);
     if (!mine) box.appendChild(h('div', 'dim', 'Viewing another user’s journal (read only).'));
+    if (mine) limitCards(box);
     (mode === 'month' ? monthView : yearView)(box, mine);
     if (me.is_admin) adminView(box);
   }
@@ -213,6 +217,7 @@
       cal.appendChild(cell);
     }
     box.appendChild(cal);
+    reasonTable(box, list);
 
     const closed = Object.entries(holidays).filter(([d]) => d.startsWith(key)).map(([d, n]) => `${Number(d.slice(8))}: ${n}`);
     if (closed.length) box.appendChild(h('p', 'dim', 'Market holidays · ' + closed.join(', ')));
@@ -222,7 +227,7 @@
     [...list].reverse().forEach(e => {
       const line = h('div', 'item'), info = h('span', '', nice(e.trade_date));
       info.style.flex = '1';
-      const detail = [e.trade_type, Number(e.invested) ? 'put in ' + rupees(Number(e.invested)) : '', e.note].filter(Boolean).join(' · ');
+      const detail = [e.trade_type, (e.reasons || []).join(', '), Number(e.invested) ? 'put in ' + rupees(Number(e.invested)) : '', e.note].filter(Boolean).join(' · ');
       if (detail) info.append(h('div', 'dim', detail));
       line.append(info, h('b', cls(net(e)), rupees(net(e))));
       line.lastChild.style.flex = 'none';
@@ -279,6 +284,67 @@
     });
     if (list.length) { wrap.appendChild(table); box.appendChild(wrap); }
     else box.appendChild(h('p', 'dim', 'No entries this year.'));
+    reasonTable(box, list);
+  }
+
+  // ---------------------------------------------------------------- loss limits
+  const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  // money lost (after charges) between two dates; 0 when the total is a gain
+  const lost = (from, to) => Math.max(0, -entries.filter(e => e.trade_date >= from && e.trade_date <= to).reduce((a, e) => a + net(e), 0));
+
+  function limitCards(box){
+    const today = india().date, monday = addDays(today, -((weekday(today) + 6) % 7));
+    const items = [['Today', Number(limits.daily), lost(today, today)], ['This week', Number(limits.weekly), lost(monday, today)]]
+      .filter(([, limit]) => limit > 0);
+    if (!items.length) return;
+    const cards = h('div', 'cards');
+    items.forEach(([label, limit, used]) => {
+      const over = used >= limit, card = h('div', 'card');
+      const b = h('b', over ? 'down' : '', over ? 'Limit reached' : rupees(Math.round(limit - used)) + ' left');
+      b.style.fontSize = '19px';
+      const track = h('div', 'bar'), fill = h('i', 'g');
+      fill.style.width = Math.min(100, used / limit * 100) + '%';
+      fill.style.background = over ? 'var(--down)' : used >= limit * 0.75 ? '#fbbf24' : 'var(--accent)';
+      track.appendChild(fill);
+      card.append(h('span', 'dim', `${label}: lost ${rupees(used)} of ${rupees(limit)}`), b, track);
+      cards.appendChild(card);
+    });
+    box.appendChild(cards);
+    if (items.some(([, limit, used]) => used >= limit)) box.appendChild(h('p', 'msg', 'You have reached your loss limit. Consider not trading until it resets.'));
+  }
+
+  function limitsDialog(){
+    const [dw, daily] = field('Most you are willing to lose in a day (₹)', 'number', {min: 1, step: '0.01', inputMode: 'decimal', value: limits.daily || ''});
+    const [ww, weekly] = field('Most you are willing to lose in a week (₹)', 'number', {min: 1, step: '0.01', inputMode: 'decimal', value: limits.weekly || ''});
+    open('Loss limits', h('p', 'dim', 'Leave a box empty for no limit. With notifications on, you get a warning the next trading morning if you reached one.'),
+      form('Save limits', async () => {
+        const next = {daily: Number(daily.value) || null, weekly: Number(weekly.value) || null};
+        check(await sb.from('journal_limits').upsert({user_id: user.id, ...next}, {onConflict: 'user_id'}));
+        limits = next;
+        dlg.close(); render();
+      }, dw, ww));
+  }
+
+  // ---------------------------------------------------------------- reasons
+  function reasonTable(box, list){
+    const rows = REASONS.map(name => {
+      const days = list.filter(e => (e.reasons || []).includes(name));
+      return {name, days: days.length, wins: days.filter(e => net(e) > 0).length, total: days.reduce((a, e) => a + net(e), 0)};
+    }).filter(r => r.days).sort((a, b) => b.total - a.total);
+    if (!rows.length) return;
+    box.appendChild(h('h2', '', 'Results by reason'));
+    const wrap = h('div', 'wrap'), table = h('table');
+    const head = table.insertRow();
+    ['Reason', 'Days', 'Won', 'Net'].forEach(t => head.appendChild(h('th', '', t)));
+    rows.forEach(r => {
+      const tr = table.insertRow();
+      tr.insertCell().textContent = r.name;
+      tr.insertCell().textContent = r.days;
+      tr.insertCell().textContent = `${r.wins} of ${r.days}`;
+      tr.insertCell().appendChild(h('span', cls(r.total), rupees(r.total)));
+    });
+    wrap.appendChild(table);
+    box.append(wrap, h('p', 'dim', 'A day with two reasons counts under both.'));
   }
 
   function adminView(box){
@@ -305,7 +371,7 @@
   function viewDialog(e){
     open(nice(e.trade_date), h('p', cls(net(e)), 'Net ' + rupees(net(e))),
       h('p', 'dim', `Put in ${rupees(Number(e.invested))} · charges ${rupees(Number(e.charges))}`),
-      h('p', 'dim', [e.trade_type, e.note].filter(Boolean).join(' · ')));
+      h('p', 'dim', [e.trade_type, (e.reasons || []).join(', '), e.note].filter(Boolean).join(' · ')));
   }
 
   function entryDialog(date){
@@ -318,6 +384,18 @@
     const [tw, type] = field('Type', 'select');
     ['', 'Intraday', 'Option buying', 'Swing', 'Other'].forEach(t => type.add(new Option(t || 'Not set', t)));
     const [nw, note] = field('Note', 'textarea', {maxLength: 500, rows: 2});
+    const why = h('div', 'why'), chosen = new Set();
+    const chips = REASONS.map(name => {
+      const chip = button(name, '', () => { chosen.has(name) ? chosen.delete(name) : chosen.add(name); paint(); });
+      why.appendChild(chip);
+      return chip;
+    });
+    const paint = () => chips.forEach((chip, i) => {
+      chip.className = chosen.has(REASONS[i]) ? 'on' : '';
+      chip.setAttribute('aria-pressed', chosen.has(REASONS[i]));
+    });
+    const rsw = h('div');
+    rsw.append(h('div', 'dim', 'Why did you take the trades? (tap all that apply)'), why);
     const remove = button('Delete this entry', '', async () => {
       if (!confirm(`Delete the entry for ${nice(day.value)}? This cannot be undone.`)) return;
       const {error} = await sb.from('journal').delete().eq('user_id', user.id).eq('trade_date', day.value);
@@ -334,6 +412,7 @@
       charges.value = e ? Number(e.charges) || '' : '';
       type.value = e ? e.trade_type || '' : '';
       note.value = e ? e.note || '' : '';
+      chosen.clear(); (e && e.reasons || []).forEach(r => chosen.add(r)); paint();
       remove.hidden = !e;
     };
     own = who === user.id ? entries : [];
@@ -342,13 +421,13 @@
       check(await sb.from('journal').upsert({
         user_id: user.id, trade_date: day.value, invested: Number(invested.value || 0),
         pnl: Number(result.value) * Number(amount.value), charges: Number(charges.value || 0),
-        trade_type: type.value || null, note: note.value.trim() || null, updated_at: new Date().toISOString(),
+        trade_type: type.value || null, note: note.value.trim() || null, reasons: REASONS.filter(r => chosen.has(r)), updated_at: new Date().toISOString(),
       }, {onConflict: 'user_id,trade_date'}));
       dlg.close();
       who = user.id;
       cursor = [Number(day.value.slice(0,4)), Number(day.value.slice(5,7)) - 1];
       refresh();
-    }, dw, iw, rw, aw, cw, tw, nw), remove);
+    }, dw, iw, rw, aw, cw, tw, rsw, nw), remove);
   }
 
   // ---------------------------------------------------------------- reminder
@@ -375,7 +454,7 @@
       user = next;
       if ((next ? next.id : '') === loadedFor) return;
       loadedFor = next ? next.id : '';
-      me = null; members = []; entries = []; who = loadedFor;
+      me = null; members = []; entries = []; limits = {}; who = loadedFor;
       const t = india().date;
       cursor = [Number(t.slice(0,4)), Number(t.slice(5,7)) - 1];
       if (user) { render(); refresh(); } else { if (dlg.open) dlg.close(); render(); }
