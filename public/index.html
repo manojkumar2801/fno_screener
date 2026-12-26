@@ -610,7 +610,8 @@ function stockDetails(name){
   const size = el('button', 'main', 'Position size for this stock');
   size.type = 'button'; size.onclick = () => calculator(name);
   size.style.cssText = 'display:block;width:100%;margin-top:14px';
-  sheet(name, ...out, size, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
+  const alertBox = window.alertsUI ? [window.alertsUI.forStock(name, Number(v('CMP')))] : [];
+  sheet(name, ...out, ...alertBox, size, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
 }
 document.querySelector('main').addEventListener('click', e => {
   const hit = e.target.closest('[data-stock]');
@@ -630,5 +631,6 @@ document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 <script src="journal.js"></script>
+<script src="alerts.js"></script>
 </body>
 </html>

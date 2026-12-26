@@ -85,12 +85,19 @@
         check(await sb.auth.updateUser({password: pass.value}));
         pass.value = ''; msg.textContent = 'Password changed.';
       }, wrap),
-      button('Sign out', 'note-line', async () => { await sb.auth.signOut({scope: 'local'}); dlg.close(); }));
+      ...(canUse() && window.alertsUI ? [window.alertsUI.panel()] : []),
+      button('Sign out', 'note-line', async () => {
+        // stop this device getting the signed-out user's notifications
+        try { if (window.alertsUI) await window.alertsUI.turnOff(); } catch (e) {}
+        await sb.auth.signOut({scope: 'local'}); dlg.close();
+      }));
   }
   $('account').onclick = () => user ? accountDialog() : signDialog(false);
 
   // ---------------------------------------------------------------- data
   const canUse = () => !!me && (me.approved || me.is_admin);
+  // what alerts.js needs, only while an approved user is signed in
+  function share(){ window.member = user && canUse() ? {sb, id: () => user.id} : null; }
 
   async function loadMember(){
     const list = check(await sb.from('members').select('*').order('created_at'));
@@ -127,6 +134,7 @@
 
   function render(){
     const approved = canUse();
+    share();
     $('account').textContent = user ? 'Account' : 'Sign in';
     $('navJournal').hidden = !user;
     const box = $('journal'); box.textContent = '';
