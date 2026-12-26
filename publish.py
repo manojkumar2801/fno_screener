@@ -38,6 +38,16 @@ if os.path.exists("output/stats.json"):
 
 body = {"id": 1, "stats": stats, "market": market, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
         "updated_at": datetime.now(timezone.utc).isoformat()}
+# Headlines are extra: if the feeds fail, the last saved list stays
+try:
+    import news
+    at = data[0].index("STOCK")
+    headlines = news.latest([r[at] for r in data[1:]])
+    if headlines:
+        body["news"] = headlines
+except Exception as e:
+    print(f"News skipped ({type(e).__name__})")
+
 req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST", headers={
     "apikey": KEY, "Content-Type": "application/json",
     "Prefer": "resolution=merge-duplicates,return=minimal"})
