@@ -54,7 +54,7 @@ OUT_DIR = "output"
 
 # Final CSV column order — matches your spec, in your sequence
 COLUMNS = [
-    "S_NO", "STOCK", "CMP",
+    "S_NO", "STOCK", "CMP", "DAY_CHG_PCT", "VS_NIFTY_PCT",
     "EMA9_15M", "PCT_DIFF_EMA9_15M",
     "VWAP", "PCT_DIST_VWAP",
     "EMA9_22_CROSS_75M", "BARS_SINCE_CROSS_75M",
@@ -183,6 +183,23 @@ def load_slot_baselines(tickers: list[str], refresh: bool,
     return df
 
 
+def day_change(daily: pd.DataFrame, d15: pd.DataFrame | None):
+    """(session date, latest price, % change from the previous session close)."""
+    if daily is None or daily.empty:
+        return None, np.nan, np.nan
+    close = daily["Close"].dropna()
+    if close.empty:
+        return None, np.nan, np.nan
+    day, last = close.index[-1].date(), float(close.iloc[-1])
+    if d15 is not None and not d15.empty:
+        c15 = d15["Close"].dropna()
+        if not c15.empty and c15.index[-1].date() >= day:
+            day, last = c15.index[-1].date(), float(c15.iloc[-1])
+    before = close[[t.date() < day for t in close.index]]
+    prev = float(before.iloc[-1]) if not before.empty else np.nan
+    return day, last, ind.pct_diff(last, prev)
+
+
 # ==========================================================================
 # Per-symbol metric build
 # ==========================================================================
@@ -264,6 +281,8 @@ def build_row(sym: str, daily: pd.DataFrame, d15: pd.DataFrame,
     # ---- Assemble -------------------------------------------------------
     r.update({
         "CMP": round(cmp_, 2),
+        "DAY_CHG_PCT": day_change(daily, d15 if intraday_ok else None)[2],
+        "_DAY": day_change(daily, d15 if intraday_ok else None)[0],
         "EMA9_15M": round(ema9_15, 2) if not pd.isna(ema9_15) else np.nan,
         "PCT_DIFF_EMA9_15M": ind.pct_diff(cmp_, ema9_15),
         "VWAP": round(vwap, 2) if not pd.isna(vwap) else np.nan,
@@ -402,6 +421,13 @@ examples
     else:
         print("\n[4/5] Intraday fetch skipped")
 
+    # ---- Index (for relative strength) ----------------------------------
+    nifty = "^NSEI"
+    n_daily = _batch_download([nifty], period="1mo", interval="1d").get(nifty)
+    n_15 = (_batch_download([nifty], period="5d", interval="15m").get(nifty)
+            if intraday_ok else None)
+    nifty_day, _, nifty_chg = day_change(n_daily, n_15)
+
     # ---- Build ----------------------------------------------------------
     print("\n[5/5] Computing metrics")
     rows, failed = [], []
@@ -423,6 +449,8 @@ examples
         return 1
 
     df = pd.DataFrame(rows)
+    # Stock's day change minus Nifty's, only when both are for the same session
+    df["VS_NIFTY_PCT"] = (df["DAY_CHG_PCT"] - nifty_chg).where(df["_DAY"] == nifty_day).round(2)
 
     if args.min_turnover > 0:
         before = len(df)

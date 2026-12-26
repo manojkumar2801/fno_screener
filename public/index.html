@@ -51,6 +51,8 @@
  @media(max-width:600px){main{padding:18px 12px}th,td{padding:9px 7px}.wide{display:none}}
  .grid[hidden]{display:none}
  #nav button{display:flex;align-items:center;gap:8px}
+ #nav button[hidden]{display:none}
+ @media(max-width:360px){#nav button span{font-size:10px;letter-spacing:-.2px}}
  svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  button,input,select,.btn{touch-action:manipulation}
  #sort{display:none;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -63,12 +65,13 @@
   #nav button.on{background:none;color:var(--accent)}
   #nav svg{width:22px;height:22px}
   .tabs{margin:16px 0 12px;gap:8px}.tabs .grow{display:none}
-  #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+  #tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
   #tabs button{display:flex;flex-direction:column-reverse;align-items:center;padding:8px 2px;font-size:12px;min-width:0}
   #tabs b{margin:0;font-size:18px}
   #search{flex:1 1 100%;font-size:16px;min-height:44px}
   #sort{display:block;flex:1;font-size:16px;min-height:44px}
   .tabs label{white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:44px}
+  .star{font-size:22px;min-width:32px;min-height:32px}
   .tabs .btn{min-height:44px;display:flex;align-items:center}
   #screen.cardview .wrap{display:none}
   #screen.cardview #list{display:grid;gap:8px}
@@ -79,6 +82,25 @@
   .note{margin-top:8px;font-size:12px;color:var(--dim)}
   #empty{padding:24px}
  }
+ .row.top0{align-items:flex-start}
+ .star{border:0;background:none;padding:2px 6px 2px 0;font-size:18px;line-height:1;color:var(--dim)}.star.on{color:#fbbf24}
+ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,calc(100vw - 24px))}
+ dialog::backdrop{background:rgba(0,0,0,.6)}
+ .form{display:grid;gap:10px}.form label{display:grid;gap:4px;color:var(--dim);font-size:13px}
+ .form input,.form select,.form textarea,#who{font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+ button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+ button.on{border-color:var(--accent);background:#1b2740}
+ .msg{color:var(--down);font-size:13px;min-height:1em}
+ .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+ .cal small{text-align:center;color:var(--dim)}
+ .cal button{padding:4px 1px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+ .cal button i{font-style:normal;font-size:11px;white-space:nowrap}
+ .cal .win{background:#0f2e24}.cal .loss{background:#351a1d}.cal .off{opacity:.45}.cal .today{border-color:var(--accent)}
+ .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:140px;align-items:stretch;margin:12px 0}
+ .months div{display:grid;grid-template-rows:1fr 1fr auto;text-align:center;font-size:10px;color:var(--dim)}
+ .months span{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}.months span+span{align-items:flex-start;border:0}
+ .months i{display:block;width:70%;border-radius:3px}
+ .note-line{margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -86,16 +108,17 @@
  <div class="row">
   <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div><div class="dim">Auto update every 15 min · Mon–Fri, 9:31 AM to 3:31 PM IST</div></div>
   <span class="dim" id="status"></span>
+  <button id="account">Sign in</button>
  </div>
 
- <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
 
  <section id="screen">
  <div class="row tabs">
   <span class="row" id="tabs"></span>
   <span class="grow"></span>
   <input type="search" id="search" placeholder="Search stock">
-  <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option></select>
+  <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option><option value="gain">Top gainers</option><option value="fall">Top losers</option><option value="nifty">Strongest vs Nifty</option></select>
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
   <a class="btn" id="csv" href="#">CSV</a>
  </div>
@@ -114,30 +137,46 @@
  <section id="volume" class="grid" hidden></section>
  <section id="breakouts" class="grid" hidden></section>
  <section id="momentum" class="grid" hidden></section>
+ <section id="journal" hidden></section>
 </main>
+<dialog id="dlg"></dialog>
 <script>
 const $ = id => document.getElementById(id);
-const FOCUS = [['STOCK','Stock'],['CMP','Price'],['VIEW','View'],['CONFLUENCE','Score'],
+const FOCUS = [['STOCK','Stock'],['CMP','Price'],['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],
   ['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Daily trend'],
   ['RSI14','RSI'],['PCT_DIFF_200DMA','vs 200DMA %'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
 let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
 
 const at = (r, name) => r[cols.indexOf(name)];
+let watch = new Set();
+try { watch = new Set(JSON.parse(localStorage.getItem('watch') || '[]')); } catch (e) {}
+function starButton(name){
+  const b = document.createElement('button'), on = watch.has(name);
+  b.className = 'star' + (on ? ' on' : ''); b.textContent = on ? '★' : '☆';
+  b.setAttribute('aria-label', (on ? 'Remove ' : 'Add ') + name + (on ? ' from watchlist' : ' to watchlist'));
+  b.onclick = () => {
+    watch.has(name) ? watch.delete(name) : watch.add(name);
+    try { localStorage.setItem('watch', JSON.stringify([...watch])); } catch (e) {}
+    draw();
+  };
+  return b;
+}
+const inView = (r, key) => !key || (key === 'WATCH' ? watch.has(at(r,'STOCK')) : at(r,'VIEW') === key);
 const nice = s => s.replace(/_/g, ' ').replace(/\|/g, ', ');
 
 function tone(name, v){
   if (v === '' || v === 'NA') return 'na';
   if (/BULL|ABOVE|POSITIVE/.test(v)) return 'up';
   if (/BEAR|BELOW|NEGATIVE/.test(v)) return 'down';
-  if (/PCT_|GAP|SLOPE|CONFLUENCE$/.test(name)) return v > 0 ? 'up' : v < 0 ? 'down' : '';
+  if (/PCT_|CHG_PCT|NIFTY_PCT|GAP|SLOPE|CONFLUENCE$/.test(name)) return v > 0 ? 'up' : v < 0 ? 'down' : '';
   return '';
 }
 
 function draw(){
   $('tabs').textContent = '';
-  [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral']].forEach(([key, label]) => {
+  [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral'],['WATCH','★ Mine']].forEach(([key, label]) => {
     const b = document.createElement('button'), n = document.createElement('b');
-    n.textContent = rows.filter(r => !key || at(r,'VIEW') === key).length;
+    n.textContent = rows.filter(r => inView(r, key)).length;
     b.append(label, n);
     b.className = view === key ? 'on' : '';
     b.onclick = () => { view = key; draw(); };
@@ -145,7 +184,7 @@ function draw(){
   });
 
   const q = $('search').value.trim().toUpperCase();
-  const out = rows.filter(r => at(r,'STOCK').includes(q) && (!view || at(r,'VIEW') === view));
+  const out = rows.filter(r => at(r,'STOCK').includes(q) && inView(r, view));
   if (sortCol) out.sort((a, b) => {
     const x = at(a,sortCol), y = at(b,sortCol);
     if (x === '' || y === '') return (x === '') - (y === '');
@@ -160,11 +199,20 @@ function draw(){
   if (pick === 'low') out.sort((a, b) => at(a,'CONFLUENCE') - at(b,'CONFLUENCE'));
   if (pick === 'name') out.sort((a, b) => at(a,'STOCK').localeCompare(at(b,'STOCK')));
   if (pick === 'rsi') out.sort((a, b) => Number(at(b,'RSI14') || 0) - Number(at(a,'RSI14') || 0));
+  const by = (c, sign) => (a, b) => {
+    const x = num(a,c), y = num(b,c);
+    return isNaN(x) || isNaN(y) ? isNaN(x) - isNaN(y) : sign * (x - y);
+  };
+  if (pick === 'gain') out.sort(by('DAY_CHG_PCT', -1));
+  if (pick === 'fall') out.sort(by('DAY_CHG_PCT', 1));
+  if (pick === 'nifty') out.sort(by('VS_NIFTY_PCT', -1));
+  // watched stocks stay on top until another order is chosen
+  if (!pick && !sortCol) out.sort((a, b) => watch.has(at(b,'STOCK')) - watch.has(at(a,'STOCK')));
   cards(out);
 
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
-  $('empty').textContent = rows.length ? 'No matching stocks.' : 'No results yet.';
+  $('empty').textContent = view === 'WATCH' && !watch.size ? 'Tap ☆ on a stock to add it here.' : rows.length ? 'No matching stocks.' : 'No results yet.';
   if (!out.length) return;
   const head = t.insertRow();
   shown.forEach(([c, label]) => {
@@ -179,6 +227,7 @@ function draw(){
       const td = tr.insertCell(), v = at(r,c), span = document.createElement('span');
       span.textContent = v === '' || v === 'NA' ? '–' : (c === 'QUALITY_NOTE' && v === 'OK' ? '–' : nice(v));
       span.className = (c === 'VIEW' ? 'pill ' : '') + tone(c, v);
+      if (c === 'STOCK') td.appendChild(starButton(v));
       td.appendChild(span);
     });
   });
@@ -254,7 +303,7 @@ function report(){
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
   scrollTo(0, 0);
-  ['screen', 'report', 'volume', 'breakouts', 'momentum'].forEach(id => $(id).hidden = b.dataset.t !== id);
+  ['screen', 'report', 'volume', 'breakouts', 'momentum', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
 
 
@@ -278,6 +327,10 @@ const PANELS = {
     ['Big gaps', 'Opened 2% or more away from the last close', r => Math.abs(num(r,'GAP_PCT')) >= 2, r => -Math.abs(num(r,'GAP_PCT')), r => signed(num(r,'GAP_PCT')) + '%'],
   ],
   momentum: [
+    ['Top gainers', 'Biggest rise today', r => num(r,'DAY_CHG_PCT') > 0, r => -num(r,'DAY_CHG_PCT'), r => signed(num(r,'DAY_CHG_PCT')) + '%'],
+    ['Top losers', 'Biggest fall today', r => num(r,'DAY_CHG_PCT') < 0, r => num(r,'DAY_CHG_PCT'), r => signed(num(r,'DAY_CHG_PCT')) + '%'],
+    ['Stronger than Nifty', 'Day change minus Nifty', r => num(r,'VS_NIFTY_PCT') > 0, r => -num(r,'VS_NIFTY_PCT'), r => signed(num(r,'VS_NIFTY_PCT')) + '%'],
+    ['Weaker than Nifty', 'Day change minus Nifty', r => num(r,'VS_NIFTY_PCT') < 0, r => num(r,'VS_NIFTY_PCT'), r => signed(num(r,'VS_NIFTY_PCT')) + '%'],
     ['Fresh bullish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BULL'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
     ['Fresh bearish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BEAR'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
     ['Fresh 75-min cross', 'EMA 9/22, last 3 bars', r => at(r,'EMA9_22_CROSS_75M')?.startsWith('FRESH'), r => num(r,'BARS_SINCE_CROSS_75M'), r => at(r,'EMA9_22_CROSS_75M') === 'FRESH_BULL' ? 'bullish' : 'bearish'],
@@ -310,13 +363,14 @@ function cards(out){
   $('screen').classList.toggle('cardview', !$('all').checked);
   const box = $('list'); box.textContent = '';
   if (!matchMedia('(max-width:700px)').matches || $('all').checked) return;
+  if (!out.length) return;
   const node = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const val = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? '' : v; };
   out.forEach(r => {
     const card = node('div', 'stock'), top = node('div', 'top'), meta = node('div', 'meta'), view = val(r,'VIEW'), score = val(r,'CONFLUENCE');
-    top.append(node('b', '', val(r,'STOCK')), node('span', 'pill ' + tone('VIEW', view), view), node('span', 'price', '₹' + val(r,'CMP')));
+    top.append(starButton(val(r,'STOCK')), node('b', '', val(r,'STOCK')), node('span', 'pill ' + tone('VIEW', view), view), node('span', 'price', '₹' + val(r,'CMP')));
     // show the first four of these that have data (intraday ones are empty outside market hours)
-    [['CONFLUENCE','Score'],['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Trend'],['RSI14','RSI'],['PCT_DIFF_200DMA','200DMA %']]
+    [['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['CONFLUENCE','Score'],['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Trend'],['RSI14','RSI'],['PCT_DIFF_200DMA','200DMA %']]
       .filter(([c]) => val(r,c) !== '').slice(0, 4).forEach(([c, label]) => {
         const cell = node('div', '');
         cell.append(node('small', '', label), node('span', tone(c, val(r,c)), nice(val(r,c))));
@@ -362,5 +416,7 @@ matchMedia('(max-width:700px)').addEventListener('change', draw);
 load(); setInterval(load, 60000);
 document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script src="journal.js"></script>
 </body>
 </html>
