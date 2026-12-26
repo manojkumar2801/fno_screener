@@ -7,7 +7,7 @@ import base64
 import json
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 BASE = "https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/"
 CONTACT = "https://github.com"   # the signing standard needs a contact address
@@ -147,6 +147,55 @@ def reminders(db, key, subs, now):
     return sent
 
 
+def loss_message(limits, entries, today):
+    """Warning text for the morning after a loss limit was reached, or None.
+
+    entries: {date: profit or loss after charges} for one person, before today.
+    """
+    monday = today - timedelta(days=today.weekday())
+    daily, weekly = limits.get("daily"), limits.get("weekly")
+    recent = [d for d in entries if 0 < (today - d).days <= 4]
+    if daily and recent:
+        last = max(recent)
+        if -entries[last] >= float(daily):
+            return (f"On {last.day} {last:%b} you lost {rupees(-entries[last])}, "
+                    f"over your daily limit of {rupees(float(daily))}. Go slow today.")
+    if weekly:
+        week = -sum(v for d, v in entries.items() if monday <= d < today)
+        if week >= float(weekly):
+            return (f"You are down {rupees(week)} this week, over your weekly limit of "
+                    f"{rupees(float(weekly))}. Consider not trading today.")
+    return None
+
+
+def loss_warnings(db, key, subs, now):
+    """Once, in the morning of a trading day."""
+    today = now.date()
+    if now.weekday() > 4 or not 9 <= now.hour < 11:
+        return 0
+    if db.call("GET", f"nse_holidays?day=eq.{today}&select=day"):
+        return 0
+    since = today - timedelta(days=7)
+    sent = 0
+    for limits in db.call("GET", "journal_limits?select=*"):
+        user = limits["user_id"]
+        if user not in subs:
+            continue
+        rows = db.call("GET", f"journal?user_id=eq.{user}&trade_date=gte.{since}&trade_date=lt.{today}"
+                              "&select=trade_date,pnl,charges")
+        entries = {date.fromisoformat(r["trade_date"]): float(r["pnl"]) - float(r["charges"]) for r in rows}
+        text = loss_message(limits, entries, today)
+        if not text:
+            continue
+        for sub in subs[user]:
+            if sub.get("warned") != today.isoformat() and send(db, key, sub, "Loss limit reached", text,
+                                                               "/?open=journal", ttl=4 * 3600):
+                db.call("PATCH", "push_subscriptions?endpoint=eq." + one(sub["endpoint"]),
+                        {"warned": today.isoformat()})
+                sent += 1
+    return sent
+
+
 def intraday_prices(columns, rows, mode, market_day, now):
     """Latest price per stock, only when the run holds today's live data."""
     if mode != "FULL" or market_day != now.date().isoformat():
@@ -184,4 +233,5 @@ def run(secret, columns, rows, mode, market_day, now=None, db=None):
     prices = intraday_prices(columns, rows, mode, market_day, now)
     alerted = price_alerts(db, key, subs, prices) if prices else 0
     reminded = reminders(db, key, subs, now)
-    print(f"Notifications: {welcomed} welcome, {alerted} price, {reminded} reminder")
+    warned = loss_warnings(db, key, subs, now)
+    print(f"Notifications: {welcomed} welcome, {alerted} price, {reminded} reminder, {warned} limit")
