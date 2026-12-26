@@ -133,3 +133,95 @@ def index_summary(name: str, daily: pd.DataFrame, d15, day, price: float,
         out["trend"] = "UP" if ind.ema(close, 9).iloc[-1] > ind.ema(close, 21).iloc[-1] else "DOWN"
         out["rsi"] = _num(ind.rsi(close, 14).iloc[-1])
     return out
+
+
+# ---- How past signals turned out ----------------------------------------
+HORIZONS = (1, 5)
+# (name, side) in the order shown on the page
+TRACKED = [("Bullish engulfing", "BULL"), ("Hammer", "BULL"), ("20-day breakout", "BULL"),
+           ("Fresh MACD bullish", "BULL"), ("Pullback in uptrend", "BULL"),
+           ("Bearish engulfing", "BEAR"), ("Shooting star", "BEAR"),
+           ("20-day breakdown", "BEAR"), ("Fresh MACD bearish", "BEAR")]
+
+
+def signal_history(d: pd.DataFrame) -> pd.DataFrame:
+    """True where each tracked signal was on at that day's close.
+
+    Same rules as daily_signals, computed for every day at once. Each row uses
+    only that day and earlier ones.
+    """
+    o, h, l, c = (d[k] for k in OHLC)
+    po, pc = o.shift(1), c.shift(1)
+    rng, body = h - l, (c - o).abs()
+    live = rng > 0
+    bull_eng = live & (pc < po) & (c > o) & (o <= pc) & (c >= po) & (body > (pc - po).abs())
+    bear_eng = live & (pc > po) & (c < o) & (o >= pc) & (c <= po) & (body > (pc - po).abs())
+    upper = h - np.maximum(o, c)
+    lower = np.minimum(o, c) - l
+    move = c.shift(1) - c.shift(6)
+    other = live & ~bull_eng & ~bear_eng & (body > 0.1 * rng)
+    hammer = other & (lower >= 2 * body) & (upper <= 0.25 * rng) & (move < 0)
+    star = other & ~hammer & (upper >= 2 * body) & (lower <= 0.25 * rng) & (move > 0)
+
+    brk_up = c > h.shift(1).rolling(20).max()
+    brk_down = c < l.shift(1).rolling(20).min()
+
+    line = ind.ema(c, 12) - ind.ema(c, 26)
+    diff = line - ind.ema(line, 9)
+    above = (diff > 0).astype(float).where(diff.notna())
+    crossed = pd.Series(False, index=d.index)
+    for k in range(1, 5):
+        before = above.shift(k)
+        crossed |= before.notna() & (before != above)
+
+    m20, m50, m200 = (c.rolling(n).mean() for n in (20, 50, 200))
+    came_down = h.rolling(20).max() >= c * 1.03
+    near = ((c / m20 - 1).abs() <= 0.015) | ((c / m50 - 1).abs() <= 0.015)
+    pullback = (c > m200) & (m50 > m200) & came_down & near
+
+    values = [bull_eng, hammer, brk_up, crossed & (above == 1), pullback,
+              bear_eng, star, brk_down, crossed & (above == 0)]
+    return pd.DataFrame({name: v for (name, _), v in zip(TRACKED, values)})
+
+
+def history_stats(frames: list, before=None) -> dict | None:
+    """Across all stocks: how often the close moved the signal's way later.
+
+    `base` is the share of all stocks that moved that way over the same days,
+    so a rising or falling market does not flatter a signal. Only sessions
+    before `before` are used. Nothing is saved between runs.
+    """
+    flags, moves = [], {n: [] for n in HORIZONS}
+    for raw in frames:
+        d = raw.dropna(subset=OHLC)
+        if before is not None:
+            d = d[[t.date() < before for t in d.index]]
+        if len(d) < 60:
+            continue
+        d = d.set_axis(pd.Index([t.date() for t in d.index]))
+        on = signal_history(d).iloc[40:]   # skip the warm-up sessions
+        flags.append(on)
+        for n in HORIZONS:
+            later = d["Close"].shift(-n)
+            moves[n].append((later / d["Close"] - 1).iloc[40:])
+    if not flags:
+        return None
+    on = pd.concat(flags)
+    rows = [{"name": name, "side": side} for name, side in TRACKED]
+    for n in HORIZONS:
+        move = pd.concat(moves[n])
+        known = move.notna().to_numpy()
+        move, hit_on = move[known], on[known]
+        for side, won in (("BULL", move > 0), ("BEAR", move < 0)):
+            same_day = won.groupby(level=0).transform("mean").to_numpy()
+            win = won.to_numpy()
+            for row in rows:
+                if row["side"] != side:
+                    continue
+                mask = hit_on[row["name"]].to_numpy()
+                count = int(mask.sum())
+                row[f"n{n}"] = count
+                row[f"hit{n}"] = _num(100 * win[mask].mean()) if count else None
+                row[f"base{n}"] = _num(100 * same_day[mask].mean()) if count else None
+    return {"from": str(min(on.index)), "to": str(max(on.index)),
+            "stocks": len(flags), "rows": rows}

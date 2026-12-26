@@ -493,6 +493,14 @@ examples
         df.to_csv(main_path, index=False)
     with open(os.path.join(args.out_dir, "market.json"), "w", encoding="utf-8") as fh:
         json.dump(market, fh)
+    # How past daily signals turned out, recomputed each run from the 1y bars
+    try:
+        stats = signals.history_stats(list(daily_data.values()), before=nifty_day)
+    except Exception as e:
+        stats = None
+        print(f"      success rates skipped ({type(e).__name__})")
+    with open(os.path.join(args.out_dir, "stats.json"), "w", encoding="utf-8") as fh:
+        json.dump(stats, fh)
 
     short = df[df["CONFLUENCE"].abs() >= args.min_confluence].copy()
     short.to_csv(short_path, index=False)

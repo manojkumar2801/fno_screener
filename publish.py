@@ -31,7 +31,12 @@ if os.path.exists("output/market.json"):
     with open("output/market.json", encoding="utf-8") as fh:
         market = json.load(fh)
 
-body = {"id": 1, "market": market, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
+stats = None
+if os.path.exists("output/stats.json"):
+    with open("output/stats.json", encoding="utf-8") as fh:
+        stats = json.load(fh)
+
+body = {"id": 1, "stats": stats, "market": market, "file": os.path.basename(path), "columns": data[0], "rows": data[1:],
         "updated_at": datetime.now(timezone.utc).isoformat()}
 req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST", headers={
     "apikey": KEY, "Content-Type": "application/json",
