@@ -55,7 +55,7 @@
  .grid[hidden]{display:none}
  #nav button{display:flex;align-items:center;gap:8px}
  #nav button[hidden]{display:none}
- @media(max-width:360px){#nav button span{font-size:10px;letter-spacing:-.2px}}
+ @media(max-width:360px){#nav button span{font-size:8.5px!important}}
  svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  button,input,select,.btn{touch-action:manipulation}
  #sort{display:none;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -124,7 +124,7 @@
  .form .checks label{display:flex;align-items:center;gap:8px;color:var(--text)}.form .checks input{width:auto}
  .rates{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;font-size:13px;align-items:center}
  .rates span:not(.name){text-align:right}.rates small{display:block;color:var(--dim);font-size:11px}
- @media(max-width:700px){#nav{overflow-x:auto}#nav button{flex:1 0 50px}#nav button span{font-size:10px}}
+ @media(max-width:700px){#nav button{flex:1 1 auto;padding-left:1px;padding-right:1px}#nav button span{font-size:9.5px;letter-spacing:-.25px}}
  .picker{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
  .picker button{font-size:13px;padding:8px 10px}.picker b{margin-left:2px;color:var(--dim)}
  .picker button.on{border-color:var(--accent);background:#1b2740}.picker button.on b{color:var(--text)}
@@ -147,6 +147,11 @@
   #daily>button.note-top{justify-self:stretch;min-height:44px}
  }
  @media(max-width:360px){.top{gap:6px}.top b,.top .price{font-size:14px}.stock .pill{padding:2px 7px;font-size:11px}.top .star{min-width:26px}}
+ #news{margin-top:18px}.newsbar{margin-bottom:12px}
+ .news-item{padding:12px 0;border-top:1px solid var(--line)}.news-item:first-child{border-top:0;padding-top:0}
+ .news-item a{color:var(--text);text-decoration:none;line-height:1.45;display:block}.news-item a:hover{text-decoration:underline}
+ .news-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12px}
+ .news-meta .chip{padding:3px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -161,7 +166,7 @@
   <div class="dim" id="mnote" hidden>Delayed about 15 min · not for entry · not investment advice</div>
  </header>
 
- <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 17v4M5 7h4v10H5zM17 5v3M17 16v3M15 8h4v8h-4z"/></svg><span>Daily</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H4zM17 9h3v10h-3M7 9h7M7 12h7M7 15h4"/></svg><span>News</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Volume</span></button><button data-t="breakouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Breakouts</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 17v4M5 7h4v10H5zM17 5v3M17 16v3M15 8h4v8h-4z"/></svg><span>Daily</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
 
  <section id="screen">
  <div class="row tabs">
@@ -178,6 +183,7 @@
  <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
 
  </section>
+ <section id="news" hidden></section>
  <section id="report" hidden>
   <div class="cards" id="cards"></div>
   <h2>Sector strength <span class="dim">· tap a sector to see its stocks</span></h2>
@@ -194,6 +200,7 @@
 <dialog id="dlg"></dialog>
 <dialog id="stockDlg"></dialog>
 <script src="tools.js"></script>
+<script src="news.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const FOCUS = [['STOCK','Stock'],['CMP','Price'],['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],
@@ -360,9 +367,10 @@ function report(){
 }
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  if (b.dataset.t === 'news') renderNews();   // stars may have changed
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
   scrollTo(0, 0);
-  ['screen', 'report', 'volume', 'breakouts', 'momentum', 'daily', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
+  ['screen', 'news', 'report', 'volume', 'breakouts', 'momentum', 'daily', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
 
 
@@ -507,10 +515,12 @@ async function load(){
     forming = !!m && m[6] === 'FULL' && `${m[1]}-${m[2]}-${m[3]}` === now.date && Number(m[4]) * 60 + Number(m[5]) < 15 * 60 + 31;
     market(d && d.market);
     past = d && d.stats;
+    newsItems = (d && d.news) || [];
     stale();
     draw();
     report();
     panels();
+    renderNews();
   } catch (e) {
     $('status').textContent = 'Could not load. Retrying…';
   }
