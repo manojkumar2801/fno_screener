@@ -115,6 +115,10 @@
  #stockDlg h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
  #daily>.note-top{grid-column:1/-1;margin:0}
  @media(max-width:700px){#nav{overflow-x:auto}#nav button{flex:1 0 50px}#nav button span{font-size:10px}}
+ .picker{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+ .picker button{font-size:13px;padding:8px 10px}.picker b{margin-left:2px;color:var(--dim)}
+ .picker button.on{border-color:var(--accent);background:#1b2740}.picker button.on b{color:var(--text)}
+ .picker button.none{opacity:.45}.picker button.none.on{opacity:.8}
 </style>
 </head>
 <body>
@@ -378,14 +382,40 @@ PANELS.daily = [
     ['Fresh MACD bearish', 'Crossed in the last 3 days', r => is(r,'MACD_CROSS','FRESH_BEAR'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
 ];
 
+const phone = matchMedia('(max-width:700px)');
+const picks = {};   // the list chosen on each tab (phones)
+function chooser(tab, lists){
+  const bar = el('div', 'picker'), counts = lists.map(([, , keep]) => rows.filter(keep).length);
+  let now = picks[tab];
+  try { now = now || localStorage.getItem('list:' + tab); } catch (e) {}
+  // fall back to the first list that has something in it
+  if (!lists.some(l => l[0] === now)) now = lists[Math.max(0, counts.findIndex(n => n > 0))][0];
+  lists.forEach(([title], i) => {
+    const b = el('button', (title === now ? 'on' : '') + (counts[i] ? '' : ' none'), title + ' ');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', title === now);
+    b.appendChild(el('b', '', counts[i]));
+    b.onclick = () => {
+      picks[tab] = title;
+      try { localStorage.setItem('list:' + tab, title); } catch (e) {}
+      panels();
+    };
+    bar.appendChild(b);
+  });
+  $(tab).appendChild(bar);
+  return now;
+}
+
 function panels(){
   for (const [tab, list] of Object.entries(PANELS)) {
     $(tab).textContent = '';
-    list.forEach(([title, hint, keep, rank, show]) => {
+    // phones: buttons to pick one list, shown in full. Wider screens: every list, top 10.
+    const only = phone.matches ? chooser(tab, list) : null;
+    list.filter(l => !only || l[0] === only).forEach(([title, hint, keep, rank, show]) => {
       const found = rows.filter(keep).sort((a, b) => rank(a) - rank(b));
       const box = el('div', 'panel');
       box.append(el('h2', '', `${title} (${found.length})`), el('div', 'dim', hint));
-      found.slice(0, 10).forEach(r => {
+      found.slice(0, only ? found.length : 10).forEach(r => {
         const line = el('div', 'item'), v = at(r,'VIEW');
         line.dataset.stock = at(r,'STOCK');
         line.append(el('b', '', at(r,'STOCK')), el('span', '', show(r)),
@@ -563,7 +593,7 @@ $('csv').onclick = e => {
 $('search').oninput = draw;
 $('all').onchange = draw;
 $('sort').onchange = () => { sortCol = null; draw(); };
-matchMedia('(max-width:700px)').addEventListener('change', draw);
+phone.addEventListener('change', () => { draw(); panels(); });
 load(); setInterval(load, 60000);
 document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
