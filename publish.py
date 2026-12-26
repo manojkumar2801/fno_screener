@@ -43,3 +43,12 @@ req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST",
     "Prefer": "resolution=merge-duplicates,return=minimal"})
 with urllib.request.urlopen(req, timeout=60) as resp:
     print(f"Published {len(data) - 1} rows (HTTP {resp.status})")
+
+# Phone notifications. A failure here must not fail the run.
+try:
+    import alerts
+    mode = "FULL" if body["file"].endswith("_FULL.csv") else "DAILY_ONLY"
+    day = next((m.get("date") for m in market or [] if m.get("name") == "Nifty 50"), None)
+    alerts.run(KEY, data[0], data[1:], mode, day)
+except Exception as e:
+    print(f"Notifications skipped ({type(e).__name__})")
