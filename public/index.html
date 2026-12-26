@@ -67,15 +67,14 @@
   #nav button{flex:1;min-width:0;flex-direction:column;gap:3px;border:0;background:none;color:var(--dim);padding:6px 0;font-size:11px}
   #nav button.on{background:none;color:var(--accent)}
   #nav svg{width:22px;height:22px}
-  .tabs{margin:16px 0 12px;gap:8px}.tabs .grow{display:none}
-  #tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
+  .tabs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;margin:16px 0 12px;gap:8px;align-items:stretch}.tabs .grow{display:none}
+  #tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
   #tabs button{display:flex;flex-direction:column-reverse;align-items:center;padding:8px 2px;font-size:12px;min-width:0}
   #tabs b{margin:0;font-size:18px}
-  #search{flex:1 1 100%;font-size:16px;min-height:44px}
-  #sort{display:block;flex:1;font-size:16px;min-height:44px}
+  #search{grid-column:1/-1;width:100%;font-size:16px;min-height:44px}
+  #sort{display:block;width:100%;min-width:0;font-size:16px;min-height:44px}
   .tabs label{white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:44px}
   .star{font-size:22px;min-width:32px;min-height:32px}
-  .tabs .btn{min-height:44px;display:flex;align-items:center}
   #screen.cardview .wrap{display:none}
   #screen.cardview #list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .stock{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -118,6 +117,7 @@
  #filterLine{margin:0 0 10px}#filterLine button{padding:3px 10px;margin-left:8px}#filterLine[hidden]{display:none}
  #filterBtn.on{border-color:var(--accent);background:#1b2740}
  @media(max-width:700px){#filterBtn{min-height:44px}}
+ @media(max-width:360px){h1{font-size:17px;white-space:nowrap}.head{gap:6px}.head .row{flex-wrap:nowrap;gap:6px}.head button{padding:7px 8px;font-size:13px}.tabs{gap:6px}.tabs label{font-size:12px}#filterBtn{padding:8px}}
  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .form .checks label{display:flex;align-items:center;gap:8px;color:var(--text)}.form .checks input{width:auto}
@@ -128,6 +128,24 @@
  .picker button{font-size:13px;padding:8px 10px}.picker b{margin-left:2px;color:var(--dim)}
  .picker button.on{border-color:var(--accent);background:#1b2740}.picker button.on b{color:var(--text)}
  .picker button.none{opacity:.45}.picker button.none.on{opacity:.8}
+ @media(min-width:701px){
+  #market{max-width:none;gap:12px}
+  #nav{margin-top:20px}
+  .tabs{margin:16px 0 12px;gap:8px}#tabs{gap:8px}
+  .tabs button,#search{height:40px;padding-top:0;padding-bottom:0}
+  #search{width:240px}
+  .tabs label{display:flex;align-items:center;gap:6px;height:40px;white-space:nowrap}
+  .tabs label input{margin:0}
+ }
+ @media(min-width:701px) and (max-width:1100px){
+  .tabs .grow{display:none}#tabs{flex:0 0 100%}#search{flex:1}
+ }
+ @media(max-width:700px){
+  .picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .picker button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:42px;text-align:left}
+  #daily>button.note-top{justify-self:stretch;min-height:44px}
+ }
+ @media(max-width:360px){.top{gap:6px}.top b,.top .price{font-size:14px}.stock .pill{padding:2px 7px;font-size:11px}.top .star{min-width:26px}}
 </style>
 </head>
 <body>
@@ -152,7 +170,6 @@
   <button id="filterBtn" type="button">Filter</button>
   <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option><option value="gain">Top gainers</option><option value="fall">Top losers</option><option value="nifty">Strongest vs Nifty</option></select>
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
-  <a class="btn" id="csv" href="#">CSV</a>
  </div>
 
  <div id="filterLine" class="dim" hidden></div>
@@ -602,15 +619,6 @@ document.querySelector('main').addEventListener('click', e => {
 fetch(DB.replace(/screener_results.*/, 'nse_holidays?select=day'), {headers: {apikey: KEY}})
   .then(r => r.ok ? r.json() : []).then(list => { holidayDates = new Set(list.map(h => h.day)); stale(); }).catch(() => {});
 
-$('csv').onclick = e => {
-  e.preventDefault();
-  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const text = [cols, ...rows].map(r => r.map(q).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'}));
-  a.download = 'screener.csv';
-  a.click();
-};
 $('search').oninput = draw;
 $('calc').onclick = () => calculator();
 $('filterBtn').onclick = filterDialog;
