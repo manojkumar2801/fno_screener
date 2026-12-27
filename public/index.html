@@ -130,7 +130,7 @@
  .picker button.on{border-color:var(--accent);background:#1b2740}.picker button.on b{color:var(--text)}
  .picker button.none{opacity:.45}.picker button.none.on{opacity:.8}
  @media(min-width:701px){
-  #market{max-width:none;gap:12px}
+  #market{max-width:540px;gap:8px}
   #nav{margin-top:20px}
   .tabs{margin:16px 0 12px;gap:8px}#tabs{gap:8px}
   .tabs button,#search{height:40px;padding-top:0;padding-bottom:0}
@@ -152,7 +152,8 @@
  .news-item a{color:var(--text);text-decoration:none;line-height:1.45;display:block}.news-item a:hover{text-decoration:underline}
  .news-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12px}
  .news-meta .chip{padding:3px 8px;font-size:12px}
- #subnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:18px 0 0;padding:4px;border:1px solid var(--line);border-radius:12px;max-width:420px}
+ #subnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:18px 0 0;padding:4px;border:1px solid var(--line);border-radius:12px}
+ @media(min-width:701px){#subnav{max-width:420px}}
  #subnav button{border:0;background:none;color:var(--dim);min-height:38px}#subnav button.on{background:#1b2740;color:var(--text);font-weight:600}
  .pickhead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600}
  .pickhead .dim{font-weight:400;font-size:13px}.picker[hidden]{display:none}
