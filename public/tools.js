@@ -74,12 +74,21 @@ function numberColumns(){
   });
 }
 
+// Conditions on one column must all be true, unless "or" was chosen for them.
+// Different columns must each be true.
+function rulesPass(r){
+  const groups = {};
+  (filter.rules || []).forEach(x => (groups[x.col] = groups[x.col] || []).push(x));
+  return Object.entries(groups).every(([col, list]) =>
+    list[list.some(x => x.or) ? 'some' : 'every'](x => ruleTest(num(r, col), x)));
+}
+
 // A stock with no value for a chosen condition does not pass it
 function passes(r){
   return FILTER_NUMBERS.every(([key, , col, test]) => filter[key] === undefined || test(num(r, col), Number(filter[key])))
     && FILTER_CHOICES.every(([key, , col]) => !filter[key] || String(at(r, col) || '').includes(filter[key]))
     && FILTER_TICKS.every(([key, , test]) => !filter[key] || test(r))
-    && (filter.rules || []).every(rule => ruleTest(num(r, rule.col), rule))
+    && rulesPass(r)
     && Object.entries(filter.hide || {}).every(([col, values]) => !values.includes(cellText(r, col)))
     && (!filter.sector || sectorOf[at(r, 'STOCK')] === filter.sector);
 }
@@ -137,7 +146,7 @@ function filterDialog(){
     // phone number pads have no minus key
     value.type = 'text'; value.inputMode = 'text'; value.placeholder = 'Number'; value.setAttribute('aria-label', 'Number');
     value.value = rule.value === undefined ? '' : rule.value;
-    const remove = el('button', '', '✕'), entry = {pick, op, value};
+    const remove = el('button', '', '✕'), entry = {pick, op, value, or: rule.or, col: rule.col};
     remove.type = 'button'; remove.setAttribute('aria-label', 'Remove this condition');
     remove.onclick = () => { rules.splice(rules.indexOf(entry), 1); box.remove(); };
     box.append(pick, op, value, remove);
@@ -168,7 +177,7 @@ function filterDialog(){
       if (v !== '' && v !== false) filter[key] = v;
     }
     const limit = input => { const t = input.value.replace(/,/g, '').trim(); return t === '' || isNaN(Number(t)) ? undefined : Number(t); };
-    const chosen = rules.map(({pick, op, value}) => ({col: pick.value, op: op.value, value: limit(value)}))
+    const chosen = rules.map(({pick, op, value, or, col}) => ({col: pick.value, op: op.value, value: limit(value), ...(or && pick.value === col ? {or} : {})}))
       .filter(x => x.col && x.value !== undefined);
     if (chosen.length) filter.rules = chosen;
     store('filter', filter);
@@ -229,11 +238,20 @@ function columnMenu(anchor, col, label){
       line.append(op, value);
       return {line, op, value};
     });
-    menu.append(lines[0].line, el('span', 'dim', 'and (optional)'), lines[1].line);
+    // how the second condition joins the first
+    const join = el('div', 'join'), radios = {};
+    [['and', 'And'], ['or', 'Or']].forEach(([v, text]) => {
+      const l = el('label'), radio = el('input');
+      radio.type = 'radio'; radio.name = 'join'; radio.value = v;
+      radio.checked = (v === 'or') === mine.some(x => x.or);
+      radios[v] = radio; l.append(radio, text); join.appendChild(l);
+    });
+    join.appendChild(el('span', 'dim', '(optional)'));
+    menu.append(lines[0].line, join, lines[1].line);
     apply = () => save(lines.map(({op, value}) => {
       const t = value.value.replace(/,/g, '').trim();
       return t === '' || isNaN(Number(t)) ? null : {col, op: op.value, value: Number(t)};
-    }).filter(Boolean), []);
+    }).filter(Boolean).map((x, i, list) => list.length > 1 && radios.or.checked ? {...x, or: true} : x), []);
   } else {
     const hidden = new Set((filter.hide || {})[col]);
     const values = [...new Set(rows.map(r => cellText(r, col)))].sort();

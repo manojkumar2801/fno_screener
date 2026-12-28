@@ -169,6 +169,8 @@
  #colmenu .values{max-height:200px;overflow:auto;display:grid;gap:6px}
  #colmenu .values label{display:flex;align-items:center;gap:8px;color:var(--text)}#colmenu .values label[hidden]{display:none}#colmenu .values input{width:auto}
  @media(min-width:701px){.rules{display:none}}
+ #colmenu .join{display:flex;align-items:center;gap:14px;font-size:13px}
+ #colmenu .join label{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}#colmenu .join input{width:auto}
 </style>
 </head>
 <body>
@@ -222,9 +224,10 @@
 <script src="news.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const FOCUS = [['STOCK','Stock'],['CMP','Price'],['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],
-  ['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Daily trend'],
-  ['RSI14','RSI'],['PCT_DIFF_200DMA','vs 200DMA %'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
+const FOCUS = [['STOCK','Stock'],['CMP','CMP'],['EMA9_15M','EMA 9 (15m)'],['PCT_DIFF_EMA9_15M','vs EMA 9 %'],['PCT_DIST_VWAP','vs VWAP %'],
+  ['EMA9_28_CROSS_D','Daily trend'],['BARS_SINCE_CROSS_D','Days since cross'],['ORB','ORB'],['DRB','Prev day'],
+  ['DMA200','200 DMA'],['PCT_DIFF_200DMA','vs 200DMA %'],['DMA50','50 DMA'],['PCT_DIFF_50DMA','vs 50DMA %'],['AVG_TURNOVER_CR','Turnover ₹Cr'],
+  ['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],['RSI14','RSI'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
 let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
 
 const at = (r, name) => r[cols.indexOf(name)];
@@ -274,7 +277,8 @@ function draw(){
   });
 
   // columns with no data (intraday ones in daily-only mode) stay hidden
-  const shown = ($('all').checked ? cols.filter(c => c !== 'S_NO').map(c => [c, nice(c)]) : FOCUS)
+  const rest = cols.filter(c => c !== 'S_NO' && !FOCUS.some(f => f[0] === c)).map(c => [c, nice(c)]);
+  const shown = ($('all').checked ? [...FOCUS, ...rest] : FOCUS)
     .filter(([c]) => cols.includes(c) && rows.some(r => !['', 'NA'].includes(at(r,c))));
 
   const pick = $('sort').value;
