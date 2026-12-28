@@ -176,6 +176,12 @@
  #chooser a{display:block;margin-top:12px;padding:22px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);text-decoration:none}
  #chooser a:hover,#chooser a:focus-visible{border-color:var(--accent)}#chooser b{display:block;font-size:19px;margin-bottom:4px}#chooser span{color:var(--dim);font-size:13px}
  body.choose #chooser{display:block}body.choose main{display:none}
+ .head h1{flex:1}.head>.row{flex:1;justify-content:flex-end}
+ #switch{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+ #switch a{padding:7px 22px;border-radius:8px;color:var(--dim);text-decoration:none;font-weight:600;text-align:center;white-space:nowrap}
+ #switch a[aria-current]{background:var(--accent);color:#fff}
+ @media(max-width:700px){.head{gap:8px}.head h1{display:none}.head>.row{flex:none;margin-left:auto;flex-wrap:nowrap;gap:6px}#switch{padding:3px}#switch a{padding:6px 12px}}
+ @media(max-width:360px){#switch a{padding:6px 7px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -186,7 +192,7 @@
 </div>
 <main>
  <header>
-  <div class="head"><h1><a href="./" id="home" aria-label="Choose market">‹</a> <span id="title">F&amp;O Screener</span></h1><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
+  <div class="head"><h1><a href="./" id="home" aria-label="Choose market">‹</a> <span id="title">F&amp;O Screener</span></h1><nav id="switch" aria-label="Screener"><a href="?m=fno" data-m="fno">F&amp;O</a><a href="?m=nifty500" data-m="nifty500">Nifty 500</a></nav><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
   <div class="dim" id="info"></div>
   <div class="dim" id="status"></div>
   <div id="stale" role="alert" hidden></div>
@@ -238,6 +244,7 @@ const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const MARKET = query.get('m') === 'nifty500' ? 'nifty500' : 'fno';
 document.body.classList.toggle('choose', !query.has('m') && !query.has('open'));
+document.querySelector('#switch [data-m="' + MARKET + '"]').setAttribute('aria-current', 'page');
 if (MARKET === 'nifty500') { $('title').textContent = 'Nifty 500'; document.title = 'Nifty 500 Screener'; }
 const FOCUS = [['STOCK','Stock'],['CMP','CMP'],['EMA9_15M','EMA 9 (15m)'],['PCT_DIFF_EMA9_15M','vs EMA 9 %'],['PCT_DIST_VWAP','vs VWAP %'],
   ['EMA9_28_CROSS_D','Daily trend'],['BARS_SINCE_CROSS_D','Days since cross'],['ORB','ORB'],['DRB','Prev day'],
