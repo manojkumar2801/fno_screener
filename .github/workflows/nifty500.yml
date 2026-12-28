@@ -23,7 +23,7 @@ jobs:
           key: nifty500-${{ github.run_id }}
           restore-keys: nifty500-
       - run: pip install -r requirements.txt
-      - run: python fno_screener.py --nifty500
+      - run: python fno_screener.py --nifty500 --force-intraday
       - run: python publish.py --nifty500
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
