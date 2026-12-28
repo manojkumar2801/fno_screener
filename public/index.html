@@ -177,6 +177,15 @@
  #switch a[aria-current]{background:var(--accent);color:#fff}
  @media(max-width:700px){.head{gap:8px}.head h1{display:none}.head>.row{flex:none;margin-left:auto;flex-wrap:nowrap;gap:6px}#switch{padding:3px}#switch a{padding:6px 12px}}
  @media(max-width:360px){#switch a{padding:6px 7px;font-size:12px}}
+ #tabs button:nth-child(2) b{color:var(--up)}#tabs button:nth-child(3) b{color:var(--down)}
+ #tabs button:nth-child(4) b{color:#fbbf24}#tabs button:nth-child(5) b{color:#60a5fa}
+ /* wide screens: the menu is underlined tabs, so it doesn't look like the count buttons below it */
+ @media(min-width:701px){
+  #nav{gap:4px;border-bottom:1px solid var(--line)}
+  #nav button,#nav button.on{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;margin-bottom:-1px;padding:10px 14px;color:var(--dim)}
+  #nav button:hover{color:var(--text)}
+  #nav button.on{color:var(--text);border-bottom-color:var(--accent)}
+ }
 </style>
 </head>
 <body>
