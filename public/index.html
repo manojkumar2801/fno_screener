@@ -577,7 +577,7 @@ async function load(){
     cols = d ? d.columns : []; rows = d ? d.rows : [];
     if (cols.includes('INDUSTRY')) rows.forEach(r => { if (at(r,'INDUSTRY')) sectorOf[at(r,'STOCK')] = at(r,'INDUSTRY'); });
     const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
-    $('info').textContent = m ? `Updated ${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} · ${MARKET === 'nifty500' ? 'Once a day, after market close' : m[6] === 'FULL' ? 'Mon–Fri, every 15 min' : 'Daily only'}` : '';
+    $('info').textContent = m ? `Updated ${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} · ${MARKET === 'nifty500' ? 'Mon–Fri, 12:15 PM and 4 PM' : m[6] === 'FULL' ? 'Mon–Fri, every 15 min' : 'Daily only'}` : '';
     $('status').textContent = '';
     updatedAt = d && d.updated_at ? new Date(d.updated_at) : null;
     const now = indiaNow();
@@ -605,7 +605,7 @@ function indiaNow(at = new Date()){
 function stale(){
   const now = indiaNow();
   let old = false;
-  // Nifty 500 runs once a day: old only if several days have passed (a long weekend is 4)
+  // Nifty 500 runs twice a day: old only if several days have passed (a long weekend is 4)
   if (MARKET === 'nifty500') old = !!updatedAt && Date.now() - updatedAt > 4.5 * 86400000;
   else if (updatedAt && !now.weekend && !holidayDates.has(now.date)) {
     const last = indiaNow(updatedAt);
