@@ -158,6 +158,9 @@
  .pickhead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600}
  .pickhead .dim{font-weight:400;font-size:13px}.picker[hidden]{display:none}
  #momentum{margin-top:18px}#info{font-size:13px;margin-top:4px}
+ .rules{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.rules .dim{font-size:13px}
+ .rule{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px}.rule select:first-child{grid-column:1/-1}
+ .rule+.rule{padding-top:8px;border-top:1px dashed var(--line)}
 </style>
 </head>
 <body>

@@ -33,13 +33,50 @@ const FILTER_TICKS = [
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
 let filter = stored('filter', {});
-const filterCount = () => Object.values(filter).filter(v => v !== '' && v !== false).length;
+const filterCount = () => Object.entries(filter).filter(([k, v]) => k !== 'rules' && v !== '' && v !== false).length + (filter.rules || []).length;
+
+// "Any column" rules: [{col, op, value}]. Two rules on one column make a range.
+const OPERATORS = [
+  ['gt', '> more than', (v, x) => v > x],
+  ['ge', '≥ at least', (v, x) => v >= x],
+  ['eq', '= equal to', (v, x) => v === x],
+  ['le', '≤ at most', (v, x) => v <= x],
+  ['lt', '< less than', (v, x) => v < x],
+];
+const ruleTest = (v, {op, value}) => !isNaN(v) && OPERATORS.find(o => o[0] === op)[2](v, value);
+function numberColumns(){
+  return cols.filter(c => {
+    if (c === 'S_NO') return false;
+    const values = rows.map(r => at(r, c)).filter(v => v !== '' && v !== 'NA' && v !== undefined && v !== null);
+    return values.length > 0 && values.every(v => !isNaN(Number(v)));
+  });
+}
+const COLUMN_NAMES = {
+  EMA9_15M: 'EMA 9 (15 min)', PCT_DIFF_EMA9_15M: 'vs EMA 9, 15 min %', BARS_SINCE_CROSS_75M: 'Bars since 75-min cross',
+  BARS_SINCE_CROSS_D: 'Days since daily cross', ORB_HIGH: 'Opening range high', ORB_LOW: 'Opening range low',
+  PDH: 'Previous day high', PDL: 'Previous day low', DMA200: '200-day average', DMA50: '50-day average', DMA20: '20-day average',
+  PCT_DIFF_50DMA: 'vs 50DMA %', PCT_DIFF_20DMA: 'vs 20DMA %', RVOL_SLOT_15M: 'Volume vs usual, 15 min (x)',
+  RVOL_SLOT_30M: 'Volume vs usual, 30 min (x)', VDU_FLAG: 'Volume dry-up (1 = yes)', RSI_SLOPE_3: 'RSI change, 3 days',
+  WK52_HIGH: '52-week high', WK52_LOW: '52-week low', PCT_FROM_52W_LOW: 'From 52W low %', ATR_PCT: 'Average daily range %',
+  AVG_TURNOVER_CR: 'Average turnover (₹ Cr)', GAP_PCT: 'Opening gap %', CHECKS_ALIGNED: 'Checks used in score',
+  INSIDE_DAY: 'Inside day (1 = yes)', NR7: 'NR7 (1 = yes)', STREAK: 'Up or down days in a row', SQUEEZE: 'Squeeze (1 = yes)',
+  PIVOT: 'Pivot', CPR_TOP: 'CPR top', CPR_BOT: 'CPR bottom',
+};
+const columnName = c => COLUMN_NAMES[c] || (FOCUS.find(f => f[0] === c) || [])[1] || nice(c);
+function numberColumns(){
+  return cols.filter(c => {
+    if (c === 'S_NO') return false;
+    const values = rows.map(r => at(r, c)).filter(v => v !== '' && v !== 'NA' && v !== undefined && v !== null);
+    return values.length > 0 && values.every(v => !isNaN(Number(v)));
+  });
+}
 
 // A stock with no value for a chosen condition does not pass it
 function passes(r){
   return FILTER_NUMBERS.every(([key, , col, test]) => filter[key] === undefined || test(num(r, col), Number(filter[key])))
     && FILTER_CHOICES.every(([key, , col]) => !filter[key] || String(at(r, col) || '').includes(filter[key]))
     && FILTER_TICKS.every(([key, , test]) => !filter[key] || test(r))
+    && (filter.rules || []).every(rule => ruleTest(num(r, rule.col), rule))
     && (!filter.sector || sectorOf[at(r, 'STOCK')] === filter.sector);
 }
 
@@ -81,6 +118,33 @@ function filterDialog(){
     if (/day|score|nifty/.test(key)) inputs[key].inputMode = 'text', inputs[key].type = 'text';
     grid.appendChild(field(label, inputs[key]));
   });
+  // any number column, from / to, as many as wanted
+  const custom = el('div', 'rules'), list = el('div', 'form'), rules = [];
+  const available = numberColumns();
+  function addRule(rule = {}){
+    const box = el('div', 'rule'), pick = el('select'), op = el('select'), value = numberInput();
+    const names = rule.col && !available.includes(rule.col) ? [rule.col, ...available] : available;
+    [['', 'Choose column'], ...names.map(c => [c, columnName(c)])].forEach(([v, text]) => { const o = el('option', '', text); o.value = v; pick.appendChild(o); });
+    pick.value = rule.col || '';
+    pick.setAttribute('aria-label', 'Column');
+    OPERATORS.forEach(([v, text]) => { const o = el('option', '', text); o.value = v; op.appendChild(o); });
+    op.value = rule.op || 'gt';
+    op.setAttribute('aria-label', 'Condition');
+    // phone number pads have no minus key
+    value.type = 'text'; value.inputMode = 'text'; value.placeholder = 'Number'; value.setAttribute('aria-label', 'Number');
+    value.value = rule.value === undefined ? '' : rule.value;
+    const remove = el('button', '', '✕'), entry = {pick, op, value};
+    remove.type = 'button'; remove.setAttribute('aria-label', 'Remove this condition');
+    remove.onclick = () => { rules.splice(rules.indexOf(entry), 1); box.remove(); };
+    box.append(pick, op, value, remove);
+    rules.push(entry); list.appendChild(box);
+    return pick;
+  }
+  const add = el('button', '', '+ Add condition');
+  add.type = 'button'; add.onclick = () => addRule().focus();
+  (filter.rules && filter.rules.length ? filter.rules : [{}]).forEach(addRule);
+  custom.append(el('b', '', 'Any column'), el('div', 'dim', 'Pick a column, a condition and a number.'), list, add);
+
   const ticks = el('div', 'checks');
   FILTER_TICKS.forEach(([key, label]) => {
     const l = el('label'), box = el('input');
@@ -90,7 +154,7 @@ function filterDialog(){
   const apply = el('button', 'main', 'Show stocks'), clear = el('button', '', 'Clear all');
   clear.type = 'button';
   clear.onclick = () => { filter = {}; store('filter', filter); $('stockDlg').close(); draw(); };
-  form.append(grid, ticks, apply, clear);
+  form.append(custom, grid, ticks, apply, clear);
   form.onsubmit = e => {
     e.preventDefault();
     filter = {};
@@ -99,6 +163,10 @@ function filterDialog(){
       if (FILTER_NUMBERS.some(f => f[0] === key) && isNaN(Number(v))) v = '';
       if (v !== '' && v !== false) filter[key] = v;
     }
+    const limit = input => { const t = input.value.replace(/,/g, '').trim(); return t === '' || isNaN(Number(t)) ? undefined : Number(t); };
+    const chosen = rules.map(({pick, op, value}) => ({col: pick.value, op: op.value, value: limit(value)}))
+      .filter(x => x.col && x.value !== undefined);
+    if (chosen.length) filter.rules = chosen;
     store('filter', filter);
     $('stockDlg').close();
     draw();
