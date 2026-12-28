@@ -32,10 +32,16 @@ ALIASES = dict((item.split(":")[0], item.split(":")[1].split(","))
                for item in NAMES.strip().replace("\n", "|").split("|"))
 
 
-def stocks_in(title, symbols):
-    """F&O symbols named in a headline. Longer names win: "SBI Life" is not SBI."""
+def short_name(company):
+    return re.sub(r"\s+(Ltd\.?|Limited)$", "", company.strip())
+
+
+def stocks_in(title, symbols, companies=None):
+    """Symbols named in a headline. Longer names win: "SBI Life" is not SBI."""
     found, spans = [], []
-    names = [(n, s) for s in symbols for n in ALIASES.get(s, [s])]
+    companies = companies or {}
+    names = [(n, s) for s in symbols
+             for n in ALIASES.get(s) or [x for x in (short_name(companies.get(s, "")), s) if x]]
     for name, symbol in sorted(names, key=lambda x: -len(x[0])):
         for m in re.finditer(rf"(?<![A-Za-z0-9&]){re.escape(name)}(?![A-Za-z0-9&])", title):
             if any(a < m.end() and m.start() < b for a, b in spans):
@@ -46,7 +52,7 @@ def stocks_in(title, symbols):
     return found
 
 
-def parse(xml, symbols):
+def parse(xml, symbols, companies=None):
     out = []
     for item in ET.fromstring(xml).iter("item"):
         title = html.unescape((item.findtext("title") or "").strip())
@@ -60,7 +66,7 @@ def parse(xml, symbols):
         except Exception:
             continue
         out.append({"title": title[:220], "link": link, "time": at.isoformat(),
-                    "stocks": stocks_in(title, symbols)[:4]})
+                    "stocks": stocks_in(title, symbols, companies)[:4]})
     return out
 
 
@@ -70,13 +76,13 @@ def _get(url):
         return resp.read(2_000_000)
 
 
-def latest(symbols, fetch=_get, now=None):
+def latest(symbols, fetch=_get, now=None, names=None):
     """Newest headlines first. Empty if no feed could be read."""
     now = now or datetime.now(timezone.utc)
     items = {}
     for url in FEEDS:
         try:
-            for item in parse(fetch(url), symbols):
+            for item in parse(fetch(url), symbols, names):
                 if now - datetime.fromisoformat(item["time"]) <= MAX_AGE:
                     items[item["link"]] = item
         except Exception as e:

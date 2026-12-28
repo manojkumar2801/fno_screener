@@ -74,6 +74,7 @@ COLUMNS = [
     "CONFLUENCE_DETAIL",
     "PATTERN", "INSIDE_DAY", "NR7", "BRK20", "PULLBACK", "STREAK", "SQUEEZE",
     "MACD_CROSS", "PIVOT", "CPR_TOP", "CPR_BOT",
+    "INDUSTRY",
 ]
 
 
@@ -360,6 +361,8 @@ examples
                    help="force rebuild of slot volume baselines")
     p.add_argument("--symbols-file", type=str, default=None,
                    help="CSV file with one symbol per line")
+    p.add_argument("--nifty500", action="store_true",
+                   help="screen the Nifty 500 instead of the F&O list")
     p.add_argument("--min-turnover", type=float, default=0.0,
                    help="drop symbols below this 20d avg turnover (Rs crore)")
     p.add_argument("--min-confluence", type=int, default=5,
@@ -381,7 +384,13 @@ examples
     print("=" * 66)
 
     # ---- Universe -------------------------------------------------------
-    symbols, src = uni.load_universe(args.symbols_file, args.refresh_universe)
+    industry = {}
+    if args.nifty500:
+        listed, src = uni.load_nifty500()
+        symbols = list(listed)
+        industry = {s: v[1] for s, v in listed.items()}
+    else:
+        symbols, src = uni.load_universe(args.symbols_file, args.refresh_universe)
     if args.limit:
         symbols = symbols[:args.limit]
     tickers = [uni.to_yahoo(s) for s in symbols]
@@ -456,6 +465,8 @@ examples
             row = build_row(sym, daily_data.get(tk), d15_data.get(tk),
                             b15, b30, intraday_ok)
             if row:
+                if sym in industry:
+                    row["INDUSTRY"] = industry[sym]
                 rows.append(row)
             else:
                 failed.append(sym)

@@ -210,16 +210,30 @@ def intraday_prices(columns, rows, mode, market_day, now):
     return prices
 
 
-def run(secret, columns, rows, mode, market_day, now=None, db=None):
-    db = db or Database(secret)
-    now = now or datetime.now(IST)
-    key = sender_key(db)
+def approved_subscriptions(db):
     members = db.call("GET", "members?or=(approved.is.true,is_admin.is.true)&select=user_id")
     approved = {m["user_id"] for m in members}
     subs = {}
     for sub in db.call("GET", "push_subscriptions?select=*"):
         if sub["user_id"] in approved:
             subs.setdefault(sub["user_id"], []).append(sub)
+    return subs
+
+
+def price_only(secret, columns, rows, mode, market_day, now=None, db=None):
+    """Price alerts for stocks outside the F&O list (the Nifty 500 run)."""
+    db = db or Database(secret)
+    now = now or datetime.now(IST)
+    prices = intraday_prices(columns, rows, mode, market_day, now)
+    sent = price_alerts(db, sender_key(db), approved_subscriptions(db), prices) if prices else 0
+    print(f"Notifications: {sent} price")
+
+
+def run(secret, columns, rows, mode, market_day, now=None, db=None):
+    db = db or Database(secret)
+    now = now or datetime.now(IST)
+    key = sender_key(db)
+    subs = approved_subscriptions(db)
 
     # a first message to each new phone, so it is clear that alerts work
     welcomed = 0

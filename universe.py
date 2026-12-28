@@ -51,6 +51,50 @@ def _from_nse() -> list[str]:
     return symbols
 
 
+# Nifty 500: the list is downloaded on every run (it changes twice a year).
+NIFTY500_URLS = [
+    "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+    "https://niftyindices.com/IndexConstituent/ind_nifty500list.csv",
+]
+NIFTY500_CACHE = os.path.join(HERE, "cache", "nifty500.csv")
+NIFTY500_FILE = os.path.join(HERE, "nifty500.csv")   # optional hand-uploaded copy
+
+
+def parse_nifty500(text: str) -> dict[str, tuple[str, str]]:
+    """{symbol: (company name, industry)} from NSE's index file."""
+    out = {}
+    for row in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
+        s = (row.get("Symbol") or "").strip().upper()
+        if s and not s.startswith("DUMMY"):
+            out[s] = ((row.get("Company Name") or "").strip(), (row.get("Industry") or "").strip())
+    return out
+
+
+def load_nifty500():
+    """Returns ({symbol: (name, industry)}, source description)."""
+    for url in NIFTY500_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                text = resp.read().decode("utf-8", "replace")
+            found = parse_nifty500(text)
+            if len(found) < 450:
+                raise ValueError("list looks incomplete")
+            os.makedirs(os.path.dirname(NIFTY500_CACHE), exist_ok=True)
+            with open(NIFTY500_CACHE, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return found, "NSE Nifty 500 list"
+        except Exception as e:
+            print(f"  Nifty 500 download failed ({type(e).__name__})")
+    for path in (NIFTY500_CACHE, NIFTY500_FILE):
+        if os.path.exists(path):
+            with open(path, encoding="utf-8-sig", errors="replace") as fh:
+                found = parse_nifty500(fh.read())
+            if found:
+                return found, os.path.basename(path)
+    raise SystemExit("No Nifty 500 list. Upload NSE's ind_nifty500list.csv to the repo as nifty500.csv")
+
+
 def load_universe(symbols_file: str | None = None, refresh: bool = False):
     """Returns (symbols, source description)."""
     if symbols_file:

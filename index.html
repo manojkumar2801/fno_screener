@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>F&amp;O Screener</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <style>
  :root{--bg:#0e1116;--card:#151a21;--line:#232a34;--text:#e6e9ee;--dim:#8a94a3;--up:#34d399;--down:#f87171;--accent:#3b82f6}
  *{box-sizing:border-box}
@@ -42,30 +48,170 @@
  #sec td{cursor:pointer}#sec tr.on td{background:#1b2740}
  h2{font-size:15px;margin:22px 0 10px}
  .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:20px}
+ .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.panel h2{margin:0 0 4px}
+ .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.item b{flex:1}
  @media(max-width:600px){main{padding:18px 12px}th,td{padding:9px 7px}.wide{display:none}}
+ .grid[hidden]{display:none}
+ #nav button{display:flex;align-items:center;gap:8px}
+ #nav button[hidden]{display:none}
+ @media(max-width:360px){#nav button span{font-size:10px!important}}
+ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ button,input,select,.btn{touch-action:manipulation}
+ #sort{display:none;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+ #list{display:none}
+ @media(max-width:700px){
+  body{-webkit-text-size-adjust:100%}
+  main{padding:calc(28px + env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom))}
+  #nav{position:fixed;z-index:10;left:0;right:0;bottom:0;margin:0;gap:0;flex-wrap:nowrap;background:#12171e;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  #nav button{flex:1;min-width:0;flex-direction:column;gap:3px;border:0;background:none;color:var(--dim);padding:6px 0;font-size:11px}
+  #nav button.on{background:none;color:var(--accent)}
+  #nav svg{width:22px;height:22px}
+  .tabs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;margin:16px 0 12px;gap:8px;align-items:stretch}.tabs .grow{display:none}
+  #tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
+  #tabs button{display:flex;flex-direction:column-reverse;align-items:center;padding:8px 2px;font-size:12px;min-width:0}
+  #tabs b{margin:0;font-size:18px}
+  #search{grid-column:1/-1;width:100%;font-size:16px;min-height:44px}
+  #sort{display:block;width:100%;min-width:0;font-size:16px;min-height:44px}
+  .tabs label{white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:44px}
+  .star{font-size:22px;min-width:32px;min-height:32px}
+  #screen.cardview .wrap{display:none}
+  #screen.cardview #list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .stock{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.top b{font-size:16px}.top .price{margin-left:auto;font-size:16px}
+  .meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+  .meta small{display:block;color:var(--dim);font-size:11px}.meta span{font-size:13px}
+  .note{margin-top:8px;font-size:12px;color:var(--dim)}
+  #empty{padding:24px}
+ }
+ .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+ header .dim{line-height:1.6}#status:empty{display:none}
+ .star{border:0;background:none;padding:2px 6px 2px 0;font-size:18px;line-height:1;color:var(--dim)}.star.on{color:#fbbf24}
+ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,calc(100vw - 24px))}
+ dialog::backdrop{background:rgba(0,0,0,.6)}
+ .form{display:grid;gap:10px}.form label{display:grid;gap:4px;color:var(--dim);font-size:13px}
+ .form input,.form select,.form textarea,#who{font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+ button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+ button.on{border-color:var(--accent);background:#1b2740}
+ .msg{color:var(--down);font-size:13px;min-height:1em}
+ .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+ .cal small{text-align:center;color:var(--dim)}
+ .cal button{padding:4px 1px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+ .cal button i{font-style:normal;font-size:11px;white-space:nowrap}
+ .cal .win{background:#0f2e24}.cal .loss{background:#351a1d}.cal .off{opacity:.45}.cal .today{border-color:var(--accent)}
+ .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:140px;align-items:stretch;margin:12px 0}
+ .months div{display:grid;grid-template-rows:1fr 1fr auto;text-align:center;font-size:10px;color:var(--dim)}
+ .months span{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}.months span+span{align-items:flex-start;border:0}
+ .months i{display:block;width:70%;border-radius:3px}
+ .note-line{margin:6px 0 0}
+ .why{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.why button{font-size:13px;padding:7px 10px}
+ #market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;max-width:560px}
+ #market button{text-align:left;padding:8px 10px;display:grid;gap:2px}#market b{font-size:15px}#market small{color:var(--dim);font-size:11px}
+ #market[hidden],#mnote[hidden],#stale[hidden]{display:none}
+ #mnote{font-size:11px;margin-top:4px}
+ #stale{margin-top:10px;padding:10px 12px;border-radius:10px;background:#3a2a0d;border:1px solid #8a6410;color:#fcd34d;font-size:13px}
+ [data-stock]{cursor:pointer}
+ .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--dim)}.kv span:nth-child(even){text-align:right}
+ #stockDlg h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
+ #daily>.note-top{grid-column:1/-1;margin:0}
+ #daily>button.note-top{justify-self:start}
+ #filterLine{margin:0 0 10px}#filterLine button{padding:3px 10px;margin-left:8px}#filterLine[hidden]{display:none}
+ #filterBtn.on{border-color:var(--accent);background:#1b2740}
+ @media(max-width:700px){#filterBtn{min-height:44px}}
+ @media(max-width:360px){h1{font-size:17px;white-space:nowrap}.head{gap:6px}.head .row{flex-wrap:nowrap;gap:6px}.head button{padding:7px 8px;font-size:13px}.tabs{gap:6px}.tabs label{font-size:12px}#filterBtn{padding:8px}}
+ .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .form .checks label{display:flex;align-items:center;gap:8px;color:var(--text)}.form .checks input{width:auto}
+ .rates{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;font-size:13px;align-items:center}
+ .rates span:not(.name){text-align:right}.rates small{display:block;color:var(--dim);font-size:11px}
+ @media(max-width:700px){#nav button{flex:1 1 auto;padding-left:1px;padding-right:1px}#nav button span{font-size:11px}}
+ .picker{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+ .picker button{font-size:13px;padding:8px 10px}.picker b{margin-left:2px;color:var(--dim)}
+ .picker button.on{border-color:var(--accent);background:#1b2740}.picker button.on b{color:var(--text)}
+ .picker button.none{opacity:.45}.picker button.none.on{opacity:.8}
+ @media(min-width:701px){
+  #market{max-width:540px;gap:8px}
+  #nav{margin-top:20px}
+  .tabs{margin:16px 0 12px;gap:8px}#tabs{gap:8px}
+  .tabs button,#search{height:40px;padding-top:0;padding-bottom:0}
+  #search{width:240px}
+  .tabs label{display:flex;align-items:center;gap:6px;height:40px;white-space:nowrap}
+  .tabs label input{margin:0}
+ }
+ @media(min-width:701px) and (max-width:1100px){
+  .tabs .grow{display:none}#tabs{flex:0 0 100%}#search{flex:1}
+ }
+ @media(max-width:700px){
+  .picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .picker button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:42px;text-align:left}
+  #daily>button.note-top{justify-self:stretch;min-height:44px}
+ }
+ @media(max-width:360px){.top{gap:6px}.top b,.top .price{font-size:14px}.stock .pill{padding:2px 7px;font-size:11px}.top .star{min-width:26px}}
+ #news{margin-top:18px}.newsbar{margin-bottom:12px}
+ .news-item{padding:12px 0;border-top:1px solid var(--line)}.news-item:first-child{border-top:0;padding-top:0}
+ .news-item a{color:var(--text);text-decoration:none;line-height:1.45;display:block}.news-item a:hover{text-decoration:underline}
+ .news-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12px}
+ .news-meta .chip{padding:3px 8px;font-size:12px}
+ #subnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:18px 0 0;padding:4px;border:1px solid var(--line);border-radius:12px}
+ @media(min-width:701px){#subnav{max-width:420px}}
+ #subnav button{border:0;background:none;color:var(--dim);min-height:38px}#subnav button.on{background:#1b2740;color:var(--text);font-weight:600}
+ .pickhead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600}
+ .pickhead .dim{font-weight:400;font-size:13px}.picker[hidden]{display:none}
+ #momentum{margin-top:18px}#info{font-size:13px;margin-top:4px}
+ .rules{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.rules .dim{font-size:13px}
+ .rule{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px}.rule select:first-child{grid-column:1/-1}
+ .rule+.rule{padding-top:8px;border-top:1px dashed var(--line)}
+ .colbtn{margin-left:6px;padding:0 6px;min-height:0;line-height:18px;font-size:12px;border-radius:5px;color:var(--dim)}
+ .colbtn.on{border-color:var(--accent);background:var(--accent);color:#fff}
+ #colmenu{position:absolute;z-index:30;width:256px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.55);gap:8px}
+ #colmenu .cond{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ #colmenu .cond select:first-child{padding-left:6px;padding-right:2px}#colmenu .cond:has(select){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+ #colmenu .values{max-height:200px;overflow:auto;display:grid;gap:6px}
+ #colmenu .values label{display:flex;align-items:center;gap:8px;color:var(--text)}#colmenu .values label[hidden]{display:none}#colmenu .values input{width:auto}
+ @media(min-width:701px){.rules{display:none}}
+ #colmenu .join{display:flex;align-items:center;gap:14px;font-size:13px}
+ #colmenu .join label{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}#colmenu .join input{width:auto}
+ #home{color:var(--dim);text-decoration:none;padding:0 6px 0 0;font-size:24px}
+ #chooser{display:none;max-width:440px;margin:0 auto;padding:18vh 16px 40px}#chooser h1{margin-bottom:18px}
+ #chooser a{display:block;margin-top:12px;padding:22px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);text-decoration:none}
+ #chooser a:hover,#chooser a:focus-visible{border-color:var(--accent)}#chooser b{display:block;font-size:19px;margin-bottom:4px}#chooser span{color:var(--dim);font-size:13px}
+ body.choose #chooser{display:block}body.choose main{display:none}
 </style>
 </head>
 <body>
+<div id="chooser">
+ <h1>Choose a screener</h1>
+ <a href="?m=fno"><b>F&amp;O Screener</b><span>Stocks with futures and options</span></a>
+ <a href="?m=nifty500"><b>Nifty 500</b><span>The 500 largest listed companies, for swing ideas</span></a>
+</div>
 <main>
- <div class="row">
-  <div class="grow"><h1>F&amp;O Screener</h1><div class="dim" id="info"></div><div class="dim">Auto update every 15 min · Mon–Fri, 9:50 AM to 3:50 PM IST</div></div>
-  <span class="dim" id="status"></span>
- </div>
+ <header>
+  <div class="head"><h1><a href="./" id="home" aria-label="Choose market">‹</a> <span id="title">F&amp;O Screener</span></h1><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
+  <div class="dim" id="info"></div>
+  <div class="dim" id="status"></div>
+  <div id="stale" role="alert" hidden></div>
+  <div id="market" hidden></div>
+  <div class="dim" id="mnote" hidden>Delayed about 15 min · not for entry · not investment advice</div>
+ </header>
 
- <div class="row" id="nav"><button data-t="screen" class="on">Screener</button><button data-t="report">Report</button></div>
+ <div class="row" id="nav"><button data-t="screen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Screener</span></button><button data-t="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H4zM17 9h3v10h-3M7 9h7M7 12h7M7 15h4"/></svg><span>News</span></button><button data-t="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Report</span></button><button data-t="signals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Signals</span></button><button data-t="momentum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Momentum</span></button><button data-t="journal" id="navJournal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/></svg><span>Journal</span></button></div>
 
  <section id="screen">
  <div class="row tabs">
   <span class="row" id="tabs"></span>
   <span class="grow"></span>
   <input type="search" id="search" placeholder="Search stock">
+  <button id="filterBtn" type="button">Filter</button>
+  <select id="sort" aria-label="Sort"><option value="">Top score</option><option value="low">Lowest score</option><option value="name">A to Z</option><option value="rsi">Highest RSI</option><option value="gain">Top gainers</option><option value="fall">Top losers</option><option value="nifty">Strongest vs Nifty</option></select>
   <label class="dim"><input type="checkbox" id="all"> All columns</label>
-  <a class="btn" id="csv" href="#">CSV</a>
  </div>
 
+ <div id="filterLine" class="dim" hidden></div>
+ <div id="list"></div>
  <div class="wrap"><table id="t"></table><div id="empty" class="dim" hidden></div></div>
 
  </section>
+ <section id="news" hidden></section>
  <section id="report" hidden>
   <div class="cards" id="cards"></div>
   <h2>Sector strength <span class="dim">· tap a sector to see its stocks</span></h2>
@@ -73,30 +219,64 @@
   <h2 id="bullTitle"></h2><div class="chips" id="bull"></div>
   <h2 id="bearTitle"></h2><div class="chips" id="bear"></div>
  </section>
+ <div id="signals" hidden>
+  <div id="subnav"><button type="button" data-s="volume">Volume</button><button type="button" data-s="breakouts">Breakouts</button><button type="button" data-s="daily">Daily</button></div>
+  <section id="volume" class="grid"></section>
+  <section id="breakouts" class="grid" hidden></section>
+  <section id="daily" class="grid" hidden></section>
+ </div>
+ <section id="momentum" class="grid" hidden></section>
+ <section id="journal" hidden></section>
 </main>
+<dialog id="dlg"></dialog>
+<dialog id="stockDlg"></dialog>
+<script src="tools.js"></script>
+<script src="news.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const FOCUS = [['STOCK','Stock'],['CMP','Price'],['VIEW','View'],['CONFLUENCE','Score'],
-  ['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Daily trend'],
-  ['RSI14','RSI'],['PCT_DIFF_200DMA','vs 200DMA %'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
+// ?m=fno or ?m=nifty500 picks the market; with neither, the first page asks
+const query = new URLSearchParams(location.search);
+const MARKET = query.get('m') === 'nifty500' ? 'nifty500' : 'fno';
+document.body.classList.toggle('choose', !query.has('m') && !query.has('open'));
+if (MARKET === 'nifty500') { $('title').textContent = 'Nifty 500'; document.title = 'Nifty 500 Screener'; }
+const FOCUS = [['STOCK','Stock'],['CMP','CMP'],['EMA9_15M','EMA 9 (15m)'],['PCT_DIFF_EMA9_15M','vs EMA 9 %'],['PCT_DIST_VWAP','vs VWAP %'],
+  ['EMA9_28_CROSS_D','Daily trend'],['BARS_SINCE_CROSS_D','Days since cross'],['ORB','ORB'],['DRB','Prev day'],
+  ['DMA200','200 DMA'],['PCT_DIFF_200DMA','vs 200DMA %'],['DMA50','50 DMA'],['PCT_DIFF_50DMA','vs 50DMA %'],['AVG_TURNOVER_CR','Turnover ₹Cr']];
+// only in the table when "All columns" is ticked
+const MORE = [['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],['RSI14','RSI'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
 let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
 
 const at = (r, name) => r[cols.indexOf(name)];
+let watch = new Set();
+try { watch = new Set(JSON.parse(localStorage.getItem('watch') || '[]')); } catch (e) {}
+function starButton(name){
+  const b = document.createElement('button'), on = watch.has(name);
+  b.className = 'star' + (on ? ' on' : ''); b.textContent = on ? '★' : '☆';
+  b.setAttribute('aria-label', (on ? 'Remove ' : 'Add ') + name + (on ? ' from watchlist' : ' to watchlist'));
+  b.onclick = () => {
+    watch.has(name) ? watch.delete(name) : watch.add(name);
+    try { localStorage.setItem('watch', JSON.stringify([...watch])); } catch (e) {}
+    draw();
+  };
+  return b;
+}
+const inView = (r, key) => !key || (key === 'WATCH' ? watch.has(at(r,'STOCK')) : at(r,'VIEW') === key);
 const nice = s => s.replace(/_/g, ' ').replace(/\|/g, ', ');
 
 function tone(name, v){
   if (v === '' || v === 'NA') return 'na';
   if (/BULL|ABOVE|POSITIVE/.test(v)) return 'up';
   if (/BEAR|BELOW|NEGATIVE/.test(v)) return 'down';
-  if (/PCT_|GAP|SLOPE|CONFLUENCE$/.test(name)) return v > 0 ? 'up' : v < 0 ? 'down' : '';
+  if (/PCT_|CHG_PCT|NIFTY_PCT|GAP|SLOPE|CONFLUENCE$/.test(name)) return v > 0 ? 'up' : v < 0 ? 'down' : '';
   return '';
 }
 
 function draw(){
   $('tabs').textContent = '';
-  [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral']].forEach(([key, label]) => {
+  const base = rows.filter(passes);
+  [['','All'],['BULLISH','Bullish'],['BEARISH','Bearish'],['NEUTRAL','Neutral'],['WATCH','★ Mine']].forEach(([key, label]) => {
     const b = document.createElement('button'), n = document.createElement('b');
-    n.textContent = rows.filter(r => !key || at(r,'VIEW') === key).length;
+    n.textContent = base.filter(r => inView(r, key)).length;
     b.append(label, n);
     b.className = view === key ? 'on' : '';
     b.onclick = () => { view = key; draw(); };
@@ -104,7 +284,8 @@ function draw(){
   });
 
   const q = $('search').value.trim().toUpperCase();
-  const out = rows.filter(r => at(r,'STOCK').includes(q) && (!view || at(r,'VIEW') === view));
+  const out = base.filter(r => at(r,'STOCK').includes(q) && inView(r, view));
+  filterLine(base.length);
   if (sortCol) out.sort((a, b) => {
     const x = at(a,sortCol), y = at(b,sortCol);
     if (x === '' || y === '') return (x === '') - (y === '');
@@ -112,18 +293,38 @@ function draw(){
   });
 
   // columns with no data (intraday ones in daily-only mode) stay hidden
-  const shown = ($('all').checked ? cols.map(c => [c, nice(c)]) : FOCUS)
+  const rest = cols.filter(c => c !== 'S_NO' && ![...FOCUS, ...MORE].some(f => f[0] === c)).map(c => [c, nice(c)]);
+  const shown = ($('all').checked ? [...FOCUS, ...MORE, ...rest] : FOCUS)
     .filter(([c]) => cols.includes(c) && rows.some(r => !['', 'NA'].includes(at(r,c))));
+
+  const pick = $('sort').value;
+  if (pick === 'low') out.sort((a, b) => at(a,'CONFLUENCE') - at(b,'CONFLUENCE'));
+  if (pick === 'name') out.sort((a, b) => at(a,'STOCK').localeCompare(at(b,'STOCK')));
+  if (pick === 'rsi') out.sort((a, b) => Number(at(b,'RSI14') || 0) - Number(at(a,'RSI14') || 0));
+  const by = (c, sign) => (a, b) => {
+    const x = num(a,c), y = num(b,c);
+    return isNaN(x) || isNaN(y) ? isNaN(x) - isNaN(y) : sign * (x - y);
+  };
+  if (pick === 'gain') out.sort(by('DAY_CHG_PCT', -1));
+  if (pick === 'fall') out.sort(by('DAY_CHG_PCT', 1));
+  if (pick === 'nifty') out.sort(by('VS_NIFTY_PCT', -1));
+  // watched stocks stay on top until another order is chosen
+  if (!pick && !sortCol) out.sort((a, b) => watch.has(at(b,'STOCK')) - watch.has(at(a,'STOCK')));
+  cards(out);
 
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
-  $('empty').textContent = rows.length ? 'No matching stocks.' : 'No results yet.';
-  if (!out.length) return;
+  $('empty').textContent = view === 'WATCH' && !watch.size ? 'Tap ☆ on a stock to add it here.' : filterCount() ? 'No stocks match your filter.' : rows.length ? 'No matching stocks.' : 'No results yet.';
+  if (!out.length && !filterCount()) return;   // keep the column names, to undo a filter
   const head = t.insertRow();
   shown.forEach(([c, label]) => {
     const th = document.createElement('th');
     th.textContent = label + (c === sortCol ? (dir > 0 ? ' ↑' : ' ↓') : '');
-    th.onclick = () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); };
+    th.onclick = () => { $('sort').value = ''; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); };
+    const more = el('button', 'colbtn' + (columnFiltered(c) ? ' on' : ''), '▾');
+    more.type = 'button'; more.setAttribute('aria-label', 'Filter ' + label);
+    more.onclick = e => { e.stopPropagation(); columnMenu(th, c, label); };
+    th.appendChild(more);
     head.appendChild(th);
   });
   out.forEach(r => {
@@ -132,21 +333,24 @@ function draw(){
       const td = tr.insertCell(), v = at(r,c), span = document.createElement('span');
       span.textContent = v === '' || v === 'NA' ? '–' : (c === 'QUALITY_NOTE' && v === 'OK' ? '–' : nice(v));
       span.className = (c === 'VIEW' ? 'pill ' : '') + tone(c, v);
+      if (c === 'STOCK') { td.appendChild(starButton(v)); span.dataset.stock = v; }
       td.appendChild(span);
     });
   });
 }
 
 // Read-only key: the database only lets it read the results table.
-const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.1&select=*';
+const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.' + (MARKET === 'nifty500' ? 2 : 1) + '&select=*';
 const KEY = 'sb_publishable_FO_7b3Mrqhgi1IebVbS8Ow_HZSEmqjq';
 
 
 // Industry as listed in NSE's Nifty 500 file
 const SECTORS = {"Financial Services": "360ONE ABCAPITAL ANANDRATHI ANGELONE AUBANK AXISBANK BAJAJFINSV BAJFINANCE BANDHANBNK BANKBARODA BANKINDIA BSE CAMS CANBK CDSL CHOLAFIN CUB FEDERALBNK HDFCAMC HDFCBANK HDFCLIFE ICICIBANK ICICIGI ICICILIFE IDFCFIRSTB INDIANB INDUSINDBK IRFC JIOFIN KARURVYSYA KFINTECH KOTAKBANK LICHSGFIN LICI LTF MAHABANK MANAPPURAM MCX MFSL MOTILALOFS MUTHOOTFIN NAM-INDIA PAYTM PFC PNB PNBHOUSING POLICYBZR RBLBANK RECLTD SBICARD SBILIFE SBIN SHRIRAMFIN UJJIVANSFB UNIONBANK YESBANK", "Capital Goods": "ABB APARINDS APLAPOLLO ASHOKLEY ASTRAL BDL BEL BHEL CGPOWER COCHINSHIP CUMMINSIND DATAPATTNS ENRIN GVT&D HAL INOXWIND KAYNES KEI MAZDOCK POLYCAB POWERINDIA PREMIERENE SIEMENS SUPREMEIND SUZLON SYRMA WAAREEENER", "Healthcare": "ACUTAAS ALKEM APOLLOHOSP AUROPHARMA BIOCON CIPLA DIVISLAB DRREDDY FORTIS GLENMARK LAURUSLABS LUPIN MANKIND MAXHEALTH SUNPHARMA TORNTPHARM ZYDUSLIFE", "Automobile": "ATHERENERG BAJAJ-AUTO BHARATFORG BOSCHLTD EICHERMOT FORCEMOT HEROMOTOCO HYUNDAI M&M MARUTI MOTHERSON SONACOMS TIINDIA TMPV TVSMOTOR UNOMINDA", "FMCG": "BRITANNIA COLPAL DABUR GODFRYPHLP GODREJCP HINDUNILVR ITC MARICO NESTLEIND PATANJALI RADICO TATACONSUM UNITDSPR VBL", "IT": "COFORGE HCLTECH INFY KPITTECH LTM MPHASIS OFSS PERSISTENT SAGILITY TATAELXSI TCS TECHM WIPRO", "Consumer Services": "DMART ETERNAL INDHOTEL JUBLFOOD NAUKRI NYKAA SWIGGY TRENT VMM", "Consumer Durables": "AMBER ASIANPAINT BLUESTARCO CROMPTON DIXON HAVELLS KALYANKJIL PGEL TITAN VOLTAS", "Metals & Mining": "ADANIENT HINDALCO HINDZINC JINDALSTEL JSWSTEEL NATIONALUM NMDC SAIL TATASTEEL VEDL", "Oil, Gas & Fuels": "BPCL COALINDIA GAIL HINDPETRO IOC OIL ONGC PETRONET RELIANCE", "Power": "ADANIENSOL ADANIGREEN ADANIPOWER JSWENERGY NHPC NTPC POWERGRID TATAPOWER", "Realty": "DLF GODREJPROP LODHA OBEROIRLTY PHOENIXLTD PRESTIGE", "Services": "ADANIPORTS CONCOR DELHIVERY GMRAIRPORT INDIGO", "Chemicals": "COROMANDEL NAVINFLUOR PIDILITIND PIIND SOLARINDS SRF UPL", "Construction Materials": "AMBUJACEM GRASIM SHREECEM ULTRACEMCO", "Construction": "LT NBCC RVNL", "Telecom": "BHARTIARTL IDEA INDUSTOWER", "Textiles": "PAGEIND"};
 const sectorOf = {};
-for (const [name, list] of Object.entries(SECTORS)) list.split(' ').forEach(s => sectorOf[s] = name);
+for (const [name, list] of Object.entries(MARKET === 'fno' ? SECTORS : {})) list.split(' ').forEach(s => sectorOf[s] = name);
 let picked = '';
+let past = null;   // how earlier daily signals turned out
+let forming = false, updatedAt = null, holidayDates = new Set();
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -198,6 +402,7 @@ function report(){
     $(id).textContent = found.length ? '' : 'None right now';
     found.forEach(x => {
       const c = el('span', 'chip', x.s + ' ');
+      c.dataset.stock = x.s;
       c.appendChild(el('span', cls, (x.n > 0 ? '+' : '') + x.n));
       $(id).appendChild(c);
     });
@@ -205,40 +410,313 @@ function report(){
 }
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  if (b.dataset.t === 'news') renderNews();   // stars may have changed
   document.querySelectorAll('#nav button').forEach(o => o.className = o === b ? 'on' : '');
-  $('screen').hidden = b.dataset.t !== 'screen';
-  $('report').hidden = b.dataset.t !== 'report';
+  scrollTo(0, 0);
+  ['screen', 'news', 'report', 'signals', 'momentum', 'journal'].forEach(id => $(id).hidden = b.dataset.t !== id);
 });
+
+// Signals holds three groups; the last one used opens first
+function subTab(name){
+  if (!['volume', 'breakouts', 'daily'].includes(name)) name = 'volume';
+  document.querySelectorAll('#subnav button').forEach(o => { o.className = o.dataset.s === name ? 'on' : ''; $(o.dataset.s).hidden = o.dataset.s !== name; });
+  try { localStorage.setItem('sub', name); } catch (e) {}
+}
+document.querySelectorAll('#subnav button').forEach(b => b.onclick = () => subTab(b.dataset.s));
+let savedSub;
+try { savedSub = localStorage.getItem('sub'); } catch (e) {}
+subTab(savedSub);
+
+const num = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? NaN : Number(v); };
+const is = (r, c, v) => at(r, c) === v;
+const signed = x => (x > 0 ? '+' : '') + x;
+
+// Each panel: title, hint, which stocks, how to rank them, what to show
+const PANELS = {
+  volume: [
+    ['Relative volume', 'First 30 min vs usual, 1.5x or more', r => num(r,'RVOL_SLOT_30M') >= 1.5, r => -num(r,'RVOL_SLOT_30M'), r => num(r,'RVOL_SLOT_30M') + 'x'],
+    ['Quiet, then active', 'Volume had dried up, now 1.5x or more', r => num(r,'VDU_FLAG') === 1 && num(r,'RVOL_SLOT_30M') >= 1.5, r => -num(r,'RVOL_SLOT_30M'), r => num(r,'RVOL_SLOT_30M') + 'x'],
+    ['Volume dry-up', 'Last 5 sessions well below normal', r => num(r,'VDU_FLAG') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + Math.round(num(r,'AVG_TURNOVER_CR')) + ' Cr'],
+    ['Most traded', '20-day average turnover', r => num(r,'AVG_TURNOVER_CR') > 0, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + Math.round(num(r,'AVG_TURNOVER_CR')) + ' Cr'],
+  ],
+  breakouts: [
+    ['Above opening range', 'Above the 9:15–9:45 high and the previous day high', r => is(r,'ORB','ABOVE') && is(r,'DRB','ABOVE'), r => -num(r,'CONFLUENCE'), r => 'score ' + signed(num(r,'CONFLUENCE'))],
+    ['Below opening range', 'Below the 9:15–9:45 low and the previous day low', r => is(r,'ORB','BELOW') && is(r,'DRB','BELOW'), r => num(r,'CONFLUENCE'), r => 'score ' + signed(num(r,'CONFLUENCE'))],
+    ['Near 52-week high', 'Within 3%', r => num(r,'PCT_FROM_52W_HIGH') >= -3, r => -num(r,'PCT_FROM_52W_HIGH'), r => signed(num(r,'PCT_FROM_52W_HIGH')) + '%'],
+    ['Near 52-week low', 'Within 3%', r => num(r,'PCT_FROM_52W_LOW') <= 3, r => num(r,'PCT_FROM_52W_LOW'), r => signed(num(r,'PCT_FROM_52W_LOW')) + '%'],
+    ['Big gaps', 'Opened 2% or more away from the last close', r => Math.abs(num(r,'GAP_PCT')) >= 2, r => -Math.abs(num(r,'GAP_PCT')), r => signed(num(r,'GAP_PCT')) + '%'],
+  ],
+  momentum: [
+    ['Top gainers', 'Biggest rise today', r => num(r,'DAY_CHG_PCT') > 0, r => -num(r,'DAY_CHG_PCT'), r => signed(num(r,'DAY_CHG_PCT')) + '%'],
+    ['Top losers', 'Biggest fall today', r => num(r,'DAY_CHG_PCT') < 0, r => num(r,'DAY_CHG_PCT'), r => signed(num(r,'DAY_CHG_PCT')) + '%'],
+    ['Stronger than Nifty', 'Day change minus Nifty', r => num(r,'VS_NIFTY_PCT') > 0, r => -num(r,'VS_NIFTY_PCT'), r => signed(num(r,'VS_NIFTY_PCT')) + '%'],
+    ['Weaker than Nifty', 'Day change minus Nifty', r => num(r,'VS_NIFTY_PCT') < 0, r => num(r,'VS_NIFTY_PCT'), r => signed(num(r,'VS_NIFTY_PCT')) + '%'],
+    ['Fresh bullish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BULL'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
+    ['Fresh bearish cross (daily)', 'EMA 9/28, last 3 days', r => is(r,'EMA9_28_CROSS_D','FRESH_BEAR'), r => num(r,'BARS_SINCE_CROSS_D'), r => num(r,'BARS_SINCE_CROSS_D') + ' bars ago'],
+    ['Fresh 75-min cross', 'EMA 9/22, last 3 bars', r => at(r,'EMA9_22_CROSS_75M')?.startsWith('FRESH'), r => num(r,'BARS_SINCE_CROSS_75M'), r => at(r,'EMA9_22_CROSS_75M') === 'FRESH_BULL' ? 'bullish' : 'bearish'],
+    ['Highest RSI', '70 and above', r => num(r,'RSI14') >= 70, r => -num(r,'RSI14'), r => num(r,'RSI14')],
+    ['Lowest RSI', '30 and below', r => num(r,'RSI14') <= 30, r => num(r,'RSI14'), r => num(r,'RSI14')],
+    ['Cardwell reversals', 'Positive or negative reversal', r => ['POSITIVE','NEGATIVE'].includes(at(r,'CARDWELL_REVERSAL')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'CARDWELL_REVERSAL').toLowerCase()],
+  ],
+};
+
+PANELS.daily = [
+    ['Bullish candles', 'Engulfing or hammer', r => ['BULL_ENGULFING','HAMMER'].includes(at(r,'PATTERN')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'PATTERN').replace(/_/g, ' ').toLowerCase()],
+    ['Bearish candles', 'Engulfing or shooting star', r => ['BEAR_ENGULFING','SHOOTING_STAR'].includes(at(r,'PATTERN')), r => -num(r,'AVG_TURNOVER_CR'), r => at(r,'PATTERN').replace(/_/g, ' ').toLowerCase()],
+    ['Doji', 'Open and close nearly equal', r => is(r,'PATTERN','DOJI'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['20-day breakout', 'Close above the last 20 days’ high', r => is(r,'BRK20','ABOVE'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['20-day breakdown', 'Close below the last 20 days’ low', r => is(r,'BRK20','BELOW'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Inside day', 'Whole range inside yesterday’s', r => num(r,'INSIDE_DAY') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['NR7', 'Narrowest range in 7 days', r => num(r,'NR7') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Pullback in uptrend', 'Above 200 DMA, back near 20 or 50 DMA', r => ['DMA20','DMA50'].includes(at(r,'PULLBACK')), r => -num(r,'AVG_TURNOVER_CR'), r => 'near ' + at(r,'PULLBACK').replace('DMA','') + ' DMA'],
+    ['Up streaks', '3 or more higher closes in a row', r => num(r,'STREAK') >= 3, r => -num(r,'STREAK'), r => num(r,'STREAK') + ' days'],
+    ['Down streaks', '3 or more lower closes in a row', r => num(r,'STREAK') <= -3, r => num(r,'STREAK'), r => -num(r,'STREAK') + ' days'],
+    ['Bollinger squeeze', 'Unusually quiet for six months', r => num(r,'SQUEEZE') === 1, r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Fresh MACD bullish', 'Crossed in the last 3 days', r => is(r,'MACD_CROSS','FRESH_BULL'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+    ['Fresh MACD bearish', 'Crossed in the last 3 days', r => is(r,'MACD_CROSS','FRESH_BEAR'), r => -num(r,'AVG_TURNOVER_CR'), r => '₹' + at(r,'CMP')],
+];
+
+const phone = matchMedia('(max-width:700px)');
+const picks = {};   // the list chosen on each tab (phones)
+const opened = {};  // tabs whose list menu is open (phones)
+function chooser(tab, lists){
+  const bar = el('div', 'picker'), counts = lists.map(([, , keep]) => rows.filter(keep).length);
+  let now = picks[tab];
+  try { now = now || localStorage.getItem('list:' + tab); } catch (e) {}
+  // fall back to the first list that has something in it
+  if (!lists.some(l => l[0] === now)) now = lists[Math.max(0, counts.findIndex(n => n > 0))][0];
+  lists.forEach(([title], i) => {
+    const b = el('button', (title === now ? 'on' : '') + (counts[i] ? '' : ' none'), title + ' ');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', title === now);
+    b.appendChild(el('b', '', counts[i]));
+    b.onclick = () => {
+      picks[tab] = title;
+      opened[tab] = false;
+      try { localStorage.setItem('list:' + tab, title); } catch (e) {}
+      panels();
+    };
+    bar.appendChild(b);
+  });
+  // the menu stays closed until tapped, so the stocks come first
+  {
+    const head = el('button', 'pickhead');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', !!opened[tab]);
+    head.append(el('span', '', `${now} (${counts[lists.findIndex(l => l[0] === now)]})`), el('span', 'dim', opened[tab] ? 'Close ▴' : 'Change ▾'));
+    head.onclick = () => { opened[tab] = !opened[tab]; panels(); };
+    bar.hidden = !opened[tab];
+    $(tab).appendChild(head);
+  }
+  $(tab).appendChild(bar);
+  return now;
+}
+
+function panels(){
+  for (const [tab, list] of Object.entries(PANELS)) {
+    $(tab).textContent = '';
+    // phones: buttons to pick one list, shown in full. Wider screens: every list, top 10.
+    const only = phone.matches ? chooser(tab, list) : null;
+    list.filter(l => !only || l[0] === only).forEach(([title, hint, keep, rank, show]) => {
+      const found = rows.filter(keep).sort((a, b) => rank(a) - rank(b));
+      const box = el('div', 'panel');
+      box.append(el('h2', '', `${title} (${found.length})`), el('div', 'dim', hint));
+      found.slice(0, only ? found.length : 10).forEach(r => {
+        const line = el('div', 'item'), v = at(r,'VIEW');
+        line.dataset.stock = at(r,'STOCK');
+        line.append(el('b', '', at(r,'STOCK')), el('span', '', show(r)),
+          el('span', 'pill ' + tone('VIEW', v), v));
+        box.appendChild(line);
+      });
+      if (!found.length) box.appendChild(el('div', 'item dim', tab === 'daily' ? 'None right now.' : 'None in this run. Intraday lists fill on trading days.'));
+      $(tab).appendChild(box);
+    });
+  }
+  const note = !cols.includes('PATTERN') ? 'These lists fill after the next screener run.'
+    : forming ? 'Today’s candle is still forming, so these can change until the 3:31 PM run.'
+    : 'Based on completed daily candles. Check each one on a chart.';
+  const rate = el('button', 'note-top', 'Past success of these signals');
+  rate.type = 'button'; rate.onclick = successRates;
+  $('daily').prepend(rate, el('p', 'dim note-top', note));
+}
+
+function cards(out){
+  // with nothing to list, keep the table box visible: it holds the message
+  $('screen').classList.toggle('cardview', !$('all').checked && out.length > 0);
+  const box = $('list'); box.textContent = '';
+  if (!matchMedia('(max-width:700px)').matches || $('all').checked) return;
+  if (!out.length) return;
+  const node = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const val = (r, c) => { const v = at(r, c); return v === undefined || v === '' || v === 'NA' ? '' : v; };
+  out.forEach(r => {
+    const card = node('div', 'stock'); card.dataset.stock = val(r,'STOCK');
+    const top = node('div', 'top'), meta = node('div', 'meta'), view = val(r,'VIEW'), score = val(r,'CONFLUENCE');
+    top.append(starButton(val(r,'STOCK')), node('b', '', val(r,'STOCK')), node('span', 'pill ' + tone('VIEW', view), view), node('span', 'price', '₹' + val(r,'CMP')));
+    // show the first four of these that have data (intraday ones are empty outside market hours)
+    [['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['CONFLUENCE','Score'],['PCT_DIST_VWAP','vs VWAP %'],['ORB','ORB'],['DRB','Prev day'],['EMA9_28_CROSS_D','Trend'],['RSI14','RSI'],['PCT_DIFF_200DMA','200DMA %']]
+      .filter(([c]) => val(r,c) !== '').slice(0, 4).forEach(([c, label]) => {
+        const cell = node('div', '');
+        cell.append(node('small', '', label), node('span', tone(c, val(r,c)), nice(val(r,c))));
+        meta.appendChild(cell);
+      });
+    card.append(top, meta);
+    const note = val(r,'QUALITY_NOTE');
+    if (note && note !== 'OK') card.appendChild(node('div', 'note', nice(note).toLowerCase()));
+    box.appendChild(card);
+  });
+}
 
 async function load(){
   try {
+    // checked every minute: ask only for the time first, and download all when it changed
+    if (updatedAt) {
+      const head = await fetch(DB.replace('select=*', 'select=updated_at'), {headers: {apikey: KEY}, cache: 'no-store'});
+      if (!head.ok) throw new Error(head.status);
+      const last = (await head.json())[0];
+      if (last && new Date(last.updated_at).getTime() === updatedAt.getTime()) { $('status').textContent = ''; stale(); return; }
+    }
     const res = await fetch(DB, {headers: {apikey: KEY}, cache: 'no-store'});
     if (!res.ok) throw new Error(res.status);
     const d = (await res.json())[0];
     cols = d ? d.columns : []; rows = d ? d.rows : [];
+    if (cols.includes('INDUSTRY')) rows.forEach(r => { if (at(r,'INDUSTRY')) sectorOf[at(r,'STOCK')] = at(r,'INDUSTRY'); });
     const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
-    $('info').textContent = m ? `${rows.length} stocks · ${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} IST · ${m[6] === 'FULL' ? 'Intraday + daily' : 'Daily only'}` : '';
+    $('info').textContent = m ? `Updated ${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} · ${MARKET === 'nifty500' ? 'Once a day, after market close' : m[6] === 'FULL' ? 'Mon–Fri, every 15 min' : 'Daily only'}` : '';
     $('status').textContent = '';
+    updatedAt = d && d.updated_at ? new Date(d.updated_at) : null;
+    const now = indiaNow();
+    forming = !!m && m[6] === 'FULL' && `${m[1]}-${m[2]}-${m[3]}` === now.date && Number(m[4]) * 60 + Number(m[5]) < 15 * 60 + 31;
+    market(d && d.market);
+    past = d && d.stats;
+    newsItems = (d && d.news) || [];
+    stale();
     draw();
     report();
+    panels();
+    renderNews();
   } catch (e) {
     $('status').textContent = 'Could not load. Retrying…';
   }
 }
 
-$('csv').onclick = e => {
-  e.preventDefault();
-  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const text = [cols, ...rows].map(r => r.map(q).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'}));
-  a.download = 'screener.csv';
-  a.click();
-};
+function indiaNow(at = new Date()){
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata', weekday:'short', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'})
+    .formatToParts(at).map(x => [x.type, x.value]));
+  return {date: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute), weekend: /Sat|Sun/.test(p.weekday)};
+}
+
+// Warn on a trading day when the latest run is older than it should be
+function stale(){
+  const now = indiaNow();
+  let old = false;
+  // Nifty 500 runs once a day: old only if several days have passed (a long weekend is 4)
+  if (MARKET === 'nifty500') old = !!updatedAt && Date.now() - updatedAt > 4.5 * 86400000;
+  else if (updatedAt && !now.weekend && !holidayDates.has(now.date)) {
+    const last = indiaNow(updatedAt);
+    if (now.mins >= 9 * 60 + 50 && now.mins <= 15 * 60 + 45) old = Date.now() - updatedAt > 35 * 60000;
+    else if (now.mins > 15 * 60 + 50) old = last.date !== now.date || last.mins < 15 * 60;
+  }
+  $('stale').hidden = !old;
+  if (old) $('stale').textContent = 'Old data: last update ' + new Intl.DateTimeFormat('en-IN', {timeZone:'Asia/Kolkata', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}).format(updatedAt) + '. Check live prices before acting.';
+}
+
+const signed2 = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+function market(list){
+  const box = $('market'); box.textContent = '';
+  box.hidden = $('mnote').hidden = !(list && list.length);
+  (list || []).forEach(x => {
+    const b = el('button'); b.type = 'button';
+    const chg = x.chg === null ? '' : signed2(x.chg);
+    b.append(el('small', '', x.name), el('b', '', x.price === null ? '–' : x.price.toLocaleString('en-IN')), el('span', x.chg > 0 ? 'up' : x.chg < 0 ? 'down' : '', chg));
+    b.onclick = () => indexDetails(x);
+    box.appendChild(b);
+  });
+}
+
+function sheet(title, ...content){
+  const d = $('stockDlg'); d.textContent = '';
+  const head = el('div', 'row'), h = el('h2', 'grow', title), close = el('button', '', '✕');
+  h.style.margin = '0'; close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = () => d.close();
+  head.append(h, close);
+  d.append(head, ...content);
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+function pairs(d, title, list){
+  const have = list.filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== 'NA');
+  if (!have.length) return;
+  const grid = el('div', 'kv');
+  have.forEach(([label, v, cls]) => grid.append(el('span', '', label), el('span', cls || '', String(v))));
+  d.push(el('h3', '', title), grid);
+}
+function chartLink(symbol){
+  const a = el('a', 'btn', 'Open chart in TradingView');
+  a.href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(symbol);
+  a.target = '_blank'; a.rel = 'noopener';
+  a.style.cssText = 'display:block;text-align:center;margin-top:14px';
+  return a;
+}
+const note = () => { const p = el('p', 'dim', 'Data delayed about 15 min. Not investment advice.'); p.style.fontSize = '11px'; return p; };
+
+function indexDetails(x){
+  const out = [el('p', '', `${x.price === null ? '–' : x.price.toLocaleString('en-IN')}  ${x.chg === null ? '' : signed2(x.chg)}`)];
+  pairs(out, 'Levels', [['Previous day high', x.pdh], ['Previous day low', x.pdl], ['Opening range high', x.orb_high], ['Opening range low', x.orb_low],
+    ['CPR top', x.cpr_top], ['Pivot', x.pivot], ['CPR bottom', x.cpr_bot]]);
+  pairs(out, 'Daily trend', [['EMA 9 vs 21', x.trend === 'UP' ? 'Up' : x.trend === 'DOWN' ? 'Down' : '', x.trend === 'UP' ? 'up' : 'down'], ['RSI 14', x.rsi]]);
+  const symbol = {'Nifty 50': 'NSE:NIFTY', 'Bank Nifty': 'NSE:BANKNIFTY', 'India VIX': 'NSE:INDIAVIX'}[x.name];
+  sheet(x.name, ...out, chartLink(symbol), note());
+}
+
+const CHECKS = {VWAP:'Price vs VWAP', EMA9_15M:'Price vs 15-min EMA 9', X75M:'75-min EMA 9/22', XD:'Daily EMA 9/28', ORB:'Opening range',
+  DRB:'Previous day range', DMA200:'Price vs 200 DMA', DMA50:'Price vs 50 DMA', DMA20:'Price vs 20 DMA', RSI:'RSI range'};
+function stockDetails(name){
+  const r = rows.find(x => at(x,'STOCK') === name);
+  if (!r) return;
+  const v = c => { const x = at(r,c); return x === undefined || x === '' || x === 'NA' ? '' : x; };
+  const words = c => v(c) === '' ? '' : nice(v(c)).toLowerCase();
+  const pct = c => v(c) === '' ? '' : signed2(v(c));
+  const side = c => Number(v(c)) > 0 ? 'up' : Number(v(c)) < 0 ? 'down' : '';
+  const out = [];
+  const top = el('div', 'row');
+  top.append(el('span', 'pill ' + tone('VIEW', v('VIEW')), v('VIEW')), el('b', '', '₹' + v('CMP')), el('span', side('DAY_CHG_PCT'), pct('DAY_CHG_PCT')));
+  top.style.marginTop = '10px';
+  out.push(top, el('div', 'dim', [sectorOf[name], v('QUALITY_NOTE') && v('QUALITY_NOTE') !== 'OK' ? words('QUALITY_NOTE') : ''].filter(Boolean).join(' · ')));
+  const checks = v('CONFLUENCE_DETAIL').split(' ').filter(Boolean).map(t => {
+    const sign = t.slice(-1);
+    return [CHECKS[t.slice(0, -1)] || t, sign === '+' ? 'Bullish' : sign === '-' ? 'Bearish' : 'Neutral', sign === '+' ? 'up' : sign === '-' ? 'down' : ''];
+  });
+  pairs(out, `Why this score: ${v('CONFLUENCE')} from ${v('CHECKS_ALIGNED')} checks`, checks);
+  pairs(out, 'Levels', [['VWAP', v('VWAP')], ['Opening range', v('ORB_HIGH') && `${v('ORB_LOW')} – ${v('ORB_HIGH')}`], ['Previous day', v('PDH') && `${v('PDL')} – ${v('PDH')}`],
+    ['CPR', v('CPR_TOP') && `${v('CPR_BOT')} – ${v('CPR_TOP')}`], ['Pivot', v('PIVOT')], ['20 DMA', v('DMA20')], ['50 DMA', v('DMA50')], ['200 DMA', v('DMA200')], ['52-week', v('WK52_HIGH') && `${v('WK52_LOW')} – ${v('WK52_HIGH')}`]]);
+  pairs(out, 'Momentum and volume', [['vs Nifty today', pct('VS_NIFTY_PCT'), side('VS_NIFTY_PCT')], ['RSI 14', v('RSI14')], ['Volume, first 30 min', v('RVOL_SLOT_30M') && v('RVOL_SLOT_30M') + 'x'],
+    ['Daily range (ATR)', v('ATR_PCT') && v('ATR_PCT') + '%'], ['Avg turnover', v('AVG_TURNOVER_CR') && '₹' + Math.round(v('AVG_TURNOVER_CR')) + ' Cr'], ['Gap', pct('GAP_PCT'), side('GAP_PCT')]]);
+  const streak = Number(v('STREAK') || 0);
+  pairs(out, 'Daily candle' + (forming ? ' (forming)' : ''), [['Pattern', words('PATTERN')], ['20-day range', words('BRK20')], ['Inside day', v('INSIDE_DAY') === '1' ? 'Yes' : ''],
+    ['NR7', v('NR7') === '1' ? 'Yes' : ''], ['Squeeze', v('SQUEEZE') === '1' ? 'Yes' : ''], ['MACD', words('MACD_CROSS')], ['Streak', Math.abs(streak) > 1 ? `${Math.abs(streak)} days ${streak > 0 ? 'up' : 'down'}` : '']]);
+  const size = el('button', 'main', 'Position size for this stock');
+  size.type = 'button'; size.onclick = () => calculator(name);
+  size.style.cssText = 'display:block;width:100%;margin-top:14px';
+  const alertBox = window.alertsUI ? [window.alertsUI.forStock(name, Number(v('CMP')))] : [];
+  sheet(name, ...out, ...alertBox, size, chartLink('NSE:' + name.replace(/[&-]/g, '_')), note());
+}
+document.querySelector('main').addEventListener('click', e => {
+  const hit = e.target.closest('[data-stock]');
+  if (hit && !e.target.closest('.star')) stockDetails(hit.dataset.stock);
+});
+fetch(DB.replace(/screener_results.*/, 'nse_holidays?select=day'), {headers: {apikey: KEY}})
+  .then(r => r.ok ? r.json() : []).then(list => { holidayDates = new Set(list.map(h => h.day)); stale(); }).catch(() => {});
+
 $('search').oninput = draw;
+$('calc').onclick = () => calculator();
+$('filterBtn').onclick = filterDialog;
 $('all').onchange = draw;
+$('sort').onchange = () => { sortCol = null; draw(); };
+phone.addEventListener('change', () => { draw(); panels(); });
 load(); setInterval(load, 60000);
 document.addEventListener('visibilitychange', () => document.hidden || load());
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script src="journal.js"></script>
+<script src="alerts.js"></script>
 </body>
 </html>
