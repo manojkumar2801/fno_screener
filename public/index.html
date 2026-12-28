@@ -171,12 +171,22 @@
  @media(min-width:701px){.rules{display:none}}
  #colmenu .join{display:flex;align-items:center;gap:14px;font-size:13px}
  #colmenu .join label{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}#colmenu .join input{width:auto}
+ #home{color:var(--dim);text-decoration:none;padding:0 6px 0 0;font-size:24px}
+ #chooser{display:none;max-width:440px;margin:0 auto;padding:18vh 16px 40px}#chooser h1{margin-bottom:18px}
+ #chooser a{display:block;margin-top:12px;padding:22px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);text-decoration:none}
+ #chooser a:hover,#chooser a:focus-visible{border-color:var(--accent)}#chooser b{display:block;font-size:19px;margin-bottom:4px}#chooser span{color:var(--dim);font-size:13px}
+ body.choose #chooser{display:block}body.choose main{display:none}
 </style>
 </head>
 <body>
+<div id="chooser">
+ <h1>Choose a screener</h1>
+ <a href="?m=fno"><b>F&amp;O Screener</b><span>Stocks with futures and options</span></a>
+ <a href="?m=nifty500"><b>Nifty 500</b><span>The 500 largest listed companies, for swing ideas</span></a>
+</div>
 <main>
  <header>
-  <div class="head"><h1>F&amp;O Screener</h1><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
+  <div class="head"><h1><a href="./" id="home" aria-label="Choose market">‹</a> <span id="title">F&amp;O Screener</span></h1><span class="row"><button id="calc" type="button">Calculator</button><button id="account">Sign in</button></span></div>
   <div class="dim" id="info"></div>
   <div class="dim" id="status"></div>
   <div id="stale" role="alert" hidden></div>
@@ -224,6 +234,11 @@
 <script src="news.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+// ?m=fno or ?m=nifty500 picks the market; with neither, the first page asks
+const query = new URLSearchParams(location.search);
+const MARKET = query.get('m') === 'nifty500' ? 'nifty500' : 'fno';
+document.body.classList.toggle('choose', !query.has('m') && !query.has('open'));
+if (MARKET === 'nifty500') { $('title').textContent = 'Nifty 500'; document.title = 'Nifty 500 Screener'; }
 const FOCUS = [['STOCK','Stock'],['CMP','CMP'],['EMA9_15M','EMA 9 (15m)'],['PCT_DIFF_EMA9_15M','vs EMA 9 %'],['PCT_DIST_VWAP','vs VWAP %'],
   ['EMA9_28_CROSS_D','Daily trend'],['BARS_SINCE_CROSS_D','Days since cross'],['ORB','ORB'],['DRB','Prev day'],
   ['DMA200','200 DMA'],['PCT_DIFF_200DMA','vs 200DMA %'],['DMA50','50 DMA'],['PCT_DIFF_50DMA','vs 50DMA %'],['AVG_TURNOVER_CR','Turnover ₹Cr']];
@@ -325,14 +340,14 @@ function draw(){
 }
 
 // Read-only key: the database only lets it read the results table.
-const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.1&select=*';
+const DB = 'https://pzdgakmefqhglggofzrj.supabase.co/rest/v1/screener_results?id=eq.' + (MARKET === 'nifty500' ? 2 : 1) + '&select=*';
 const KEY = 'sb_publishable_FO_7b3Mrqhgi1IebVbS8Ow_HZSEmqjq';
 
 
 // Industry as listed in NSE's Nifty 500 file
 const SECTORS = {"Financial Services": "360ONE ABCAPITAL ANANDRATHI ANGELONE AUBANK AXISBANK BAJAJFINSV BAJFINANCE BANDHANBNK BANKBARODA BANKINDIA BSE CAMS CANBK CDSL CHOLAFIN CUB FEDERALBNK HDFCAMC HDFCBANK HDFCLIFE ICICIBANK ICICIGI ICICILIFE IDFCFIRSTB INDIANB INDUSINDBK IRFC JIOFIN KARURVYSYA KFINTECH KOTAKBANK LICHSGFIN LICI LTF MAHABANK MANAPPURAM MCX MFSL MOTILALOFS MUTHOOTFIN NAM-INDIA PAYTM PFC PNB PNBHOUSING POLICYBZR RBLBANK RECLTD SBICARD SBILIFE SBIN SHRIRAMFIN UJJIVANSFB UNIONBANK YESBANK", "Capital Goods": "ABB APARINDS APLAPOLLO ASHOKLEY ASTRAL BDL BEL BHEL CGPOWER COCHINSHIP CUMMINSIND DATAPATTNS ENRIN GVT&D HAL INOXWIND KAYNES KEI MAZDOCK POLYCAB POWERINDIA PREMIERENE SIEMENS SUPREMEIND SUZLON SYRMA WAAREEENER", "Healthcare": "ACUTAAS ALKEM APOLLOHOSP AUROPHARMA BIOCON CIPLA DIVISLAB DRREDDY FORTIS GLENMARK LAURUSLABS LUPIN MANKIND MAXHEALTH SUNPHARMA TORNTPHARM ZYDUSLIFE", "Automobile": "ATHERENERG BAJAJ-AUTO BHARATFORG BOSCHLTD EICHERMOT FORCEMOT HEROMOTOCO HYUNDAI M&M MARUTI MOTHERSON SONACOMS TIINDIA TMPV TVSMOTOR UNOMINDA", "FMCG": "BRITANNIA COLPAL DABUR GODFRYPHLP GODREJCP HINDUNILVR ITC MARICO NESTLEIND PATANJALI RADICO TATACONSUM UNITDSPR VBL", "IT": "COFORGE HCLTECH INFY KPITTECH LTM MPHASIS OFSS PERSISTENT SAGILITY TATAELXSI TCS TECHM WIPRO", "Consumer Services": "DMART ETERNAL INDHOTEL JUBLFOOD NAUKRI NYKAA SWIGGY TRENT VMM", "Consumer Durables": "AMBER ASIANPAINT BLUESTARCO CROMPTON DIXON HAVELLS KALYANKJIL PGEL TITAN VOLTAS", "Metals & Mining": "ADANIENT HINDALCO HINDZINC JINDALSTEL JSWSTEEL NATIONALUM NMDC SAIL TATASTEEL VEDL", "Oil, Gas & Fuels": "BPCL COALINDIA GAIL HINDPETRO IOC OIL ONGC PETRONET RELIANCE", "Power": "ADANIENSOL ADANIGREEN ADANIPOWER JSWENERGY NHPC NTPC POWERGRID TATAPOWER", "Realty": "DLF GODREJPROP LODHA OBEROIRLTY PHOENIXLTD PRESTIGE", "Services": "ADANIPORTS CONCOR DELHIVERY GMRAIRPORT INDIGO", "Chemicals": "COROMANDEL NAVINFLUOR PIDILITIND PIIND SOLARINDS SRF UPL", "Construction Materials": "AMBUJACEM GRASIM SHREECEM ULTRACEMCO", "Construction": "LT NBCC RVNL", "Telecom": "BHARTIARTL IDEA INDUSTOWER", "Textiles": "PAGEIND"};
 const sectorOf = {};
-for (const [name, list] of Object.entries(SECTORS)) list.split(' ').forEach(s => sectorOf[s] = name);
+for (const [name, list] of Object.entries(MARKET === 'fno' ? SECTORS : {})) list.split(' ').forEach(s => sectorOf[s] = name);
 let picked = '';
 let past = null;   // how earlier daily signals turned out
 let forming = false, updatedAt = null, holidayDates = new Set();
@@ -553,12 +568,20 @@ function cards(out){
 
 async function load(){
   try {
+    // checked every minute: ask only for the time first, and download all when it changed
+    if (updatedAt) {
+      const head = await fetch(DB.replace('select=*', 'select=updated_at'), {headers: {apikey: KEY}, cache: 'no-store'});
+      if (!head.ok) throw new Error(head.status);
+      const last = (await head.json())[0];
+      if (last && new Date(last.updated_at).getTime() === updatedAt.getTime()) { $('status').textContent = ''; stale(); return; }
+    }
     const res = await fetch(DB, {headers: {apikey: KEY}, cache: 'no-store'});
     if (!res.ok) throw new Error(res.status);
     const d = (await res.json())[0];
     cols = d ? d.columns : []; rows = d ? d.rows : [];
+    if (cols.includes('INDUSTRY')) rows.forEach(r => { if (at(r,'INDUSTRY')) sectorOf[at(r,'STOCK')] = at(r,'INDUSTRY'); });
     const m = d && d.file.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_(\w+)\.csv/);
-    $('info').textContent = m ? `Updated ${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} · ${m[6] === 'FULL' ? 'Mon–Fri, every 15 min' : 'Daily only'}` : '';
+    $('info').textContent = m ? `Updated ${Number(m[3])} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m[2] - 1]}, ${m[4]}:${m[5]} · ${MARKET === 'nifty500' ? 'Once a day, after market close' : m[6] === 'FULL' ? 'Mon–Fri, every 15 min' : 'Daily only'}` : '';
     $('status').textContent = '';
     updatedAt = d && d.updated_at ? new Date(d.updated_at) : null;
     const now = indiaNow();
@@ -586,7 +609,9 @@ function indiaNow(at = new Date()){
 function stale(){
   const now = indiaNow();
   let old = false;
-  if (updatedAt && !now.weekend && !holidayDates.has(now.date)) {
+  // Nifty 500 runs once a day: old only if several days have passed (a long weekend is 4)
+  if (MARKET === 'nifty500') old = !!updatedAt && Date.now() - updatedAt > 4.5 * 86400000;
+  else if (updatedAt && !now.weekend && !holidayDates.has(now.date)) {
     const last = indiaNow(updatedAt);
     if (now.mins >= 9 * 60 + 50 && now.mins <= 15 * 60 + 45) old = Date.now() - updatedAt > 35 * 60000;
     else if (now.mins > 15 * 60 + 50) old = last.date !== now.date || last.mins < 15 * 60;
