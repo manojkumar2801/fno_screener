@@ -161,6 +161,14 @@
  .rules{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.rules .dim{font-size:13px}
  .rule{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px}.rule select:first-child{grid-column:1/-1}
  .rule+.rule{padding-top:8px;border-top:1px dashed var(--line)}
+ .colbtn{margin-left:6px;padding:0 6px;min-height:0;line-height:18px;font-size:12px;border-radius:5px;color:var(--dim)}
+ .colbtn.on{border-color:var(--accent);background:var(--accent);color:#fff}
+ #colmenu{position:absolute;z-index:30;width:256px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.55);gap:8px}
+ #colmenu .cond{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ #colmenu .cond select:first-child{padding-left:6px;padding-right:2px}#colmenu .cond:has(select){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+ #colmenu .values{max-height:200px;overflow:auto;display:grid;gap:6px}
+ #colmenu .values label{display:flex;align-items:center;gap:8px;color:var(--text)}#colmenu .values label[hidden]{display:none}#colmenu .values input{width:auto}
+ @media(min-width:701px){.rules{display:none}}
 </style>
 </head>
 <body>
@@ -287,12 +295,16 @@ function draw(){
   const t = $('t'); t.textContent = '';
   $('empty').hidden = out.length > 0;
   $('empty').textContent = view === 'WATCH' && !watch.size ? 'Tap ☆ on a stock to add it here.' : filterCount() ? 'No stocks match your filter.' : rows.length ? 'No matching stocks.' : 'No results yet.';
-  if (!out.length) return;
+  if (!out.length && !filterCount()) return;   // keep the column names, to undo a filter
   const head = t.insertRow();
   shown.forEach(([c, label]) => {
     const th = document.createElement('th');
     th.textContent = label + (c === sortCol ? (dir > 0 ? ' ↑' : ' ↓') : '');
-    th.onclick = () => { dir = sortCol === c ? -dir : 1; sortCol = c; draw(); };
+    th.onclick = () => { $('sort').value = ''; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); };
+    const more = el('button', 'colbtn' + (columnFiltered(c) ? ' on' : ''), '▾');
+    more.type = 'button'; more.setAttribute('aria-label', 'Filter ' + label);
+    more.onclick = e => { e.stopPropagation(); columnMenu(th, c, label); };
+    th.appendChild(more);
     head.appendChild(th);
   });
   out.forEach(r => {

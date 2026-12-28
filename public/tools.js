@@ -33,7 +33,10 @@ const FILTER_TICKS = [
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
 let filter = stored('filter', {});
-const filterCount = () => Object.entries(filter).filter(([k, v]) => k !== 'rules' && v !== '' && v !== false).length + (filter.rules || []).length;
+const filterCount = () => Object.entries(filter).filter(([k, v]) => k !== 'rules' && k !== 'hide' && v !== '' && v !== false).length
+  + (filter.rules || []).length + Object.keys(filter.hide || {}).length;
+// unticked values of a text column; new values show up by default
+const cellText = (r, c) => String(at(r, c) ?? '');
 
 // "Any column" rules: [{col, op, value}]. Two rules on one column make a range.
 const OPERATORS = [
@@ -77,6 +80,7 @@ function passes(r){
     && FILTER_CHOICES.every(([key, , col]) => !filter[key] || String(at(r, col) || '').includes(filter[key]))
     && FILTER_TICKS.every(([key, , test]) => !filter[key] || test(r))
     && (filter.rules || []).every(rule => ruleTest(num(r, rule.col), rule))
+    && Object.entries(filter.hide || {}).every(([col, values]) => !values.includes(cellText(r, col)))
     && (!filter.sector || sectorOf[at(r, 'STOCK')] === filter.sector);
 }
 
@@ -157,7 +161,7 @@ function filterDialog(){
   form.append(custom, grid, ticks, apply, clear);
   form.onsubmit = e => {
     e.preventDefault();
-    filter = {};
+    filter = filter.hide ? {hide: filter.hide} : {};   // column ticks stay
     for (const [key, input] of Object.entries(inputs)) {
       let v = input.type === 'checkbox' ? input.checked : input.value.trim();
       if (FILTER_NUMBERS.some(f => f[0] === key) && isNaN(Number(v))) v = '';
@@ -172,6 +176,96 @@ function filterDialog(){
     draw();
   };
   sheet('Custom filter', form);
+}
+
+// ---- Filter on a column name, like Excel ----------------------------------
+function closeColumnMenu(){
+  const m = document.getElementById('colmenu');
+  if (m) m.remove();
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#colmenu, .colbtn')) closeColumnMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeColumnMenu(); });
+addEventListener('resize', () => { const m = document.getElementById('colmenu'); if (m && !m.contains(document.activeElement)) closeColumnMenu(); });
+
+const columnFiltered = c => (filter.rules || []).some(x => x.col === c) || !!(filter.hide || {})[c];
+
+function columnMenu(anchor, col, label){
+  const open = document.getElementById('colmenu');
+  closeColumnMenu();
+  if (open && open.dataset.col === col) return;
+  const menu = el('form', 'form'); menu.id = 'colmenu'; menu.dataset.col = col;
+  menu.setAttribute('aria-label', 'Filter ' + label);
+  const numeric = numberColumns().includes(col);
+  const plain = (text, fn) => { const b = el('button', '', text); b.type = 'button'; b.onclick = fn; return b; };
+  // replace whatever this column had, then redraw
+  const save = (rules, hidden) => {
+    const others = (filter.rules || []).filter(x => x.col !== col).concat(rules);
+    const hide = {...filter.hide};
+    delete hide[col];
+    if (hidden.length) hide[col] = hidden;
+    filter = {...filter, rules: others, hide};
+    if (!others.length) delete filter.rules;
+    if (!Object.keys(hide).length) delete filter.hide;
+    store('filter', filter);
+    closeColumnMenu();
+    draw();
+  };
+  const order = d => { $('sort').value = ''; sortCol = col; dir = d; closeColumnMenu(); draw(); };
+  menu.append(el('b', '', label),
+    plain(numeric ? '↑ Smallest first' : '↑ A to Z', () => order(1)),
+    plain(numeric ? '↓ Largest first' : '↓ Z to A', () => order(-1)));
+
+  let apply;
+  if (numeric) {
+    const mine = (filter.rules || []).filter(x => x.col === col);
+    const lines = [0, 1].map(i => {
+      const line = el('div', 'cond'), op = el('select'), value = numberInput();
+      OPERATORS.forEach(([v, text]) => { const o = el('option', '', text); o.value = v; op.appendChild(o); });
+      op.value = mine[i] ? mine[i].op : i ? 'lt' : 'gt';
+      op.setAttribute('aria-label', i ? 'Second condition' : 'Condition');
+      value.type = 'text'; value.inputMode = 'text'; value.placeholder = 'Number';
+      value.setAttribute('aria-label', i ? 'Second number' : 'Number');
+      value.value = mine[i] ? mine[i].value : '';
+      line.append(op, value);
+      return {line, op, value};
+    });
+    menu.append(lines[0].line, el('span', 'dim', 'and (optional)'), lines[1].line);
+    apply = () => save(lines.map(({op, value}) => {
+      const t = value.value.replace(/,/g, '').trim();
+      return t === '' || isNaN(Number(t)) ? null : {col, op: op.value, value: Number(t)};
+    }).filter(Boolean), []);
+  } else {
+    const hidden = new Set((filter.hide || {})[col]);
+    const values = [...new Set(rows.map(r => cellText(r, col)))].sort();
+    const find = el('input'); find.type = 'search'; find.placeholder = 'Search'; find.setAttribute('aria-label', 'Search values');
+    const list = el('div', 'values');
+    const boxes = values.map(v => {
+      const l = el('label'), box = el('input');
+      box.type = 'checkbox'; box.checked = !hidden.has(v);
+      l.append(box, v === '' ? '(blank)' : nice(v)); list.appendChild(l);
+      return {v, box, l};
+    });
+    const shownBoxes = () => boxes.filter(b => !b.l.hidden);
+    find.oninput = () => boxes.forEach(b => b.l.hidden = !nice(b.v).toLowerCase().includes(find.value.trim().toLowerCase()));
+    const all = el('div', 'cond');
+    all.append(plain('Tick all', () => shownBoxes().forEach(b => b.box.checked = true)),
+               plain('Untick all', () => shownBoxes().forEach(b => b.box.checked = false)));
+    if (values.length > 8) menu.append(find);
+    menu.append(all, list);
+    // after a search, only the ticked matches are kept, as Excel does
+    apply = () => save([], boxes.filter(b => !b.box.checked || b.l.hidden).map(b => b.v));
+  }
+  const ok = el('button', 'main', 'Apply');
+  const bottom = el('div', 'cond');
+  bottom.append(ok, plain('Clear', () => save([], [])));
+  menu.appendChild(bottom);
+  menu.onsubmit = e => { e.preventDefault(); apply(); };
+
+  document.body.appendChild(menu);
+  const at_ = anchor.getBoundingClientRect(), width = menu.offsetWidth;
+  menu.style.left = Math.max(8, Math.min(at_.left, document.documentElement.clientWidth - width - 8)) + scrollX + 'px';
+  menu.style.top = at_.bottom + 6 + scrollY + 'px';
+  menu.scrollIntoView({block: 'nearest'});
 }
 
 // ---- Position size calculator --------------------------------------------
