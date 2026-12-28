@@ -226,8 +226,9 @@
 const $ = id => document.getElementById(id);
 const FOCUS = [['STOCK','Stock'],['CMP','CMP'],['EMA9_15M','EMA 9 (15m)'],['PCT_DIFF_EMA9_15M','vs EMA 9 %'],['PCT_DIST_VWAP','vs VWAP %'],
   ['EMA9_28_CROSS_D','Daily trend'],['BARS_SINCE_CROSS_D','Days since cross'],['ORB','ORB'],['DRB','Prev day'],
-  ['DMA200','200 DMA'],['PCT_DIFF_200DMA','vs 200DMA %'],['DMA50','50 DMA'],['PCT_DIFF_50DMA','vs 50DMA %'],['AVG_TURNOVER_CR','Turnover ₹Cr'],
-  ['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],['RSI14','RSI'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
+  ['DMA200','200 DMA'],['PCT_DIFF_200DMA','vs 200DMA %'],['DMA50','50 DMA'],['PCT_DIFF_50DMA','vs 50DMA %'],['AVG_TURNOVER_CR','Turnover ₹Cr']];
+// only in the table when "All columns" is ticked
+const MORE = [['DAY_CHG_PCT','Day %'],['VS_NIFTY_PCT','vs Nifty %'],['VIEW','View'],['CONFLUENCE','Score'],['RSI14','RSI'],['PCT_FROM_52W_HIGH','From 52W high %'],['QUALITY_NOTE','Note']];
 let cols = [], rows = [], view = '', sortCol = null, dir = 1, timer, seen = null;
 
 const at = (r, name) => r[cols.indexOf(name)];
@@ -277,8 +278,8 @@ function draw(){
   });
 
   // columns with no data (intraday ones in daily-only mode) stay hidden
-  const rest = cols.filter(c => c !== 'S_NO' && !FOCUS.some(f => f[0] === c)).map(c => [c, nice(c)]);
-  const shown = ($('all').checked ? [...FOCUS, ...rest] : FOCUS)
+  const rest = cols.filter(c => c !== 'S_NO' && ![...FOCUS, ...MORE].some(f => f[0] === c)).map(c => [c, nice(c)]);
+  const shown = ($('all').checked ? [...FOCUS, ...MORE, ...rest] : FOCUS)
     .filter(([c]) => cols.includes(c) && rows.some(r => !['', 'NA'].includes(at(r,c))));
 
   const pick = $('sort').value;

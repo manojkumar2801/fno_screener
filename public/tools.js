@@ -65,7 +65,7 @@ const COLUMN_NAMES = {
   INSIDE_DAY: 'Inside day (1 = yes)', NR7: 'NR7 (1 = yes)', STREAK: 'Up or down days in a row', SQUEEZE: 'Squeeze (1 = yes)',
   PIVOT: 'Pivot', CPR_TOP: 'CPR top', CPR_BOT: 'CPR bottom',
 };
-const columnName = c => COLUMN_NAMES[c] || (FOCUS.find(f => f[0] === c) || [])[1] || nice(c);
+const columnName = c => COLUMN_NAMES[c] || ([...FOCUS, ...MORE].find(f => f[0] === c) || [])[1] || nice(c);
 function numberColumns(){
   return cols.filter(c => {
     if (c === 'S_NO') return false;
