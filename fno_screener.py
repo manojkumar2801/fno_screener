@@ -188,6 +188,30 @@ def load_slot_baselines(tickers: list[str], refresh: bool,
     return df
 
 
+def fill_missing_close(daily_data: dict, d15_data: dict) -> None:
+    """
+    Yahoo sometimes sends a daily bar with no closing price, usually the latest
+    session for some hours after the market shuts. Take the close from that
+    day's 15-min bars; drop the bar if there are none. A blank close would
+    otherwise blank the price and every moving average.
+    """
+    for t, daily in daily_data.items():
+        blank = daily["Close"].isna()
+        if not blank.any():
+            continue
+        daily = daily.copy()
+        d15 = d15_data.get(t)
+        if d15 is not None and not d15.empty:
+            for stamp in daily.index[blank]:
+                bars = d15[[x.date() == stamp.date() for x in d15.index]].dropna(subset=["Close"])
+                if bars.empty:
+                    continue
+                daily.loc[stamp, ["Open", "High", "Low", "Close", "Volume"]] = [
+                    bars["Open"].iloc[0], bars["High"].max(), bars["Low"].min(),
+                    bars["Close"].iloc[-1], bars["Volume"].sum()]
+        daily_data[t] = daily.dropna(subset=["Close"])
+
+
 def day_change(daily: pd.DataFrame, d15: pd.DataFrame | None):
     """(session date, latest price, % change from the previous session close)."""
     if daily is None or daily.empty:
@@ -442,6 +466,8 @@ examples
     codes = [c for c, _, _ in indices]
     i_daily = _batch_download(codes, period="6mo", interval="1d")
     i_15 = _batch_download(codes, period="5d", interval="15m") if intraday_ok else {}
+    fill_missing_close(daily_data, d15_data)
+    fill_missing_close(i_daily, i_15)
     market, nifty_day, nifty_chg = [], None, np.nan
     for code, name, levels in indices:
         day, price, chg = day_change(i_daily.get(code), i_15.get(code))
